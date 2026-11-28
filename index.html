@@ -1090,6 +1090,10 @@
             if (x >= 100 && x <= 108 && z > -118 && z <= -104) {
                 height = Math.max(height,Math.min(2.8,Math.floor((-z-104)/2)*0.4));
             }
+            // Bサイト南側の中央階段：開始地点から高台へ上り下りできる
+            if (x >= 94 && x <= 102 && z >= -154 && z < -140) {
+                height = Math.max(height,Math.min(2.8,Math.floor((z+154)/2)*0.4));
+            }
             // スタート地点に最も近いBサイト高台の西・東両側にも階段を追加
             if (x >= 74 && x < 88 && z >= -134 && z <= -125) {
                 height = Math.max(height,Math.min(2.8,Math.floor((x-74)/2)*0.4));
@@ -1208,7 +1212,9 @@
         // 東側も同じ位置に階段入口を設ける
         addPlatformSideWall(108.4,-136.75,0.8,6.5,2.8);
         addPlatformSideWall(108.4,-121.5,0.8,7,2.8);
-        addPlatformSideWall(98,-140.4,20,0.8,2.8);
+        // Bサイト南側：開始地点から高台へ出入りできる中央階段を確保
+        addPlatformSideWall(91,-140.4,6,0.8,2.8);
+        addPlatformSideWall(105,-140.4,6,0.8,2.8);
         addPlatformSideWall(94,-117.6,12,0.8,2.8);
         // ミッド高架：東側の階段入口以外を壁で閉じる
         addPlatformSideWall(91.6,-94,0.8,28,3.2);
@@ -1817,12 +1823,13 @@
             const playerPy = mapY(playerPos.z);
             minimapCtx.save();
             minimapCtx.translate(playerPx, playerPy);
-            minimapCtx.rotate(yaw - Math.PI / 2);
+            // yawの前方ベクトルをミニマップの上下左右に正しく変換
+            minimapCtx.rotate(yaw + Math.PI);
             minimapCtx.beginPath();
-            minimapCtx.moveTo(0, -10);
-            minimapCtx.lineTo(10, 7);
-            minimapCtx.quadraticCurveTo(3, 4, 0, 1);
-            minimapCtx.quadraticCurveTo(-3, 4, -10, 7);
+            minimapCtx.moveTo(0, -6);
+            minimapCtx.lineTo(6, 4);
+            minimapCtx.quadraticCurveTo(2, 2, 0, 0.5);
+            minimapCtx.quadraticCurveTo(-2, 2, -6, 4);
             minimapCtx.closePath();
             minimapCtx.fillStyle = '#00ff00';
             minimapCtx.fill();
