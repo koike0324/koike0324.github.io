@@ -1031,20 +1031,28 @@
         const hillTopMat = new THREE.MeshStandardMaterial({color:0x879b52, roughness:1, flatShading:true});
         // 丘エリアはなだらかな山型地形。表示メッシュと足元の高さ計算を同じ式で作る
         const hillDefinitions = [];
-        // 都会マップの高低差：A/Bサイトの高台と中央の連絡ランプ
-        const cityElevationFeatures = [
-            {x:98,z:-55,rx:15,rz:13,height:2.6},
-            {x:98,z:-130,rx:15,rz:13,height:2.6},
-            {x:98,z:-92,rx:12,rz:31,height:3.4}
+        // 都会マップは平らな屋上・直角の段差・階段で構成する
+        const cityPlatforms = [
+            {minX:88,maxX:108,minZ:-66,maxZ:-44,height:2.8},   // Aサイト高台
+            {minX:88,maxX:108,minZ:-140,maxZ:-118,height:2.8}, // Bサイト高台
+            {minX:92,maxX:104,minZ:-108,maxZ:-80,height:3.2}   // ミッド高架
         ];
         function getCityElevationAt(x,z) {
             let height = 0;
-            for (const f of cityElevationFeatures) {
-                const nx=(x-f.x)/f.rx, nz=(z-f.z)/f.rz;
-                const r=Math.sqrt(nx*nx+nz*nz);
-                const t=Math.max(0,Math.min(1,(r-0.52)/0.68));
-                const smooth=t*t*(3-2*t);
-                height=Math.max(height,f.height*(1-smooth));
+            for (const p of cityPlatforms) {
+                if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) height = Math.max(height,p.height);
+            }
+            // Aサイト東側階段：7段、1段あたり0.4m
+            if (x >= 88 && x <= 96 && z >= -80 && z < -66) {
+                height = Math.max(height,Math.min(2.8,Math.floor((-z-66)/2)*0.4));
+            }
+            // Bサイト西側階段：7段、1段あたり0.4m
+            if (x >= 100 && x <= 108 && z > -118 && z <= -104) {
+                height = Math.max(height,Math.min(2.8,Math.floor((-z-104)/2)*0.4));
+            }
+            // ミッド高架へ上る短い階段
+            if (x >= 104 && x <= 112 && z >= -80 && z < -66) {
+                height = Math.max(height,Math.min(3.2,Math.floor((-z-66)/2)*0.46));
             }
             return height;
         }
@@ -1109,7 +1117,7 @@
         addGroundZone(98,-92,150,140,0x555b60,0.03);
         // 高低差のある歩行可能な地形メッシュ。中央連絡路は高架状、両サイトは緩い坂で上れる
         function createCityElevationMesh() {
-            const nx=90, nz=84, minX=23, maxX=173, minZ=-162, maxZ=-22;
+            const nx=150, nz=140, minX=23, maxX=173, minZ=-162, maxZ=-22;
             const positions=[], indices=[];
             for(let iz=0;iz<=nz;iz++) for(let ix=0;ix<=nx;ix++) {
                 const x=minX+(maxX-minX)*ix/nx;
@@ -1128,6 +1136,19 @@
             mesh.receiveShadow=true; scene.add(mesh);
         }
         createCityElevationMesh();
+        // 他エリアの地形が視界に入らないよう、都会マップの外周を高い防音壁で囲う
+        const cityBoundaryMat = new THREE.MeshStandardMaterial({color:0x343b43,roughness:0.95});
+        function addCityBoundaryWall(x,z,w,d) {
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(w,34,d),cityBoundaryMat);
+            wall.position.set(x,17,z);
+            wall.castShadow = true; wall.receiveShadow = true;
+            scene.add(wall);
+            colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,width:w,depth:d,height:34});
+        }
+        addCityBoundaryWall(23,-92,1.4,142);
+        addCityBoundaryWall(173,-92,1.4,142);
+        addCityBoundaryWall(98,-162,152,1.4);
+        addCityBoundaryWall(98,-22,152,1.4);
         const cityRoadMat = new THREE.MeshStandardMaterial({color:0x30363b, roughness:0.95});
         const roadLineMat = new THREE.MeshStandardMaterial({color:0xd9d2a0, roughness:0.9});
         const glassMats = [
