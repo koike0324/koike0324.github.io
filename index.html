@@ -1031,6 +1031,23 @@
         const hillTopMat = new THREE.MeshStandardMaterial({color:0x879b52, roughness:1, flatShading:true});
         // 丘エリアはなだらかな山型地形。表示メッシュと足元の高さ計算を同じ式で作る
         const hillDefinitions = [];
+        // 都会マップの高低差：A/Bサイトの高台と中央の連絡ランプ
+        const cityElevationFeatures = [
+            {x:98,z:-55,rx:15,rz:13,height:2.6},
+            {x:98,z:-130,rx:15,rz:13,height:2.6},
+            {x:98,z:-92,rx:12,rz:31,height:3.4}
+        ];
+        function getCityElevationAt(x,z) {
+            let height = 0;
+            for (const f of cityElevationFeatures) {
+                const nx=(x-f.x)/f.rx, nz=(z-f.z)/f.rz;
+                const r=Math.sqrt(nx*nx+nz*nz);
+                const t=Math.max(0,Math.min(1,(r-0.52)/0.68));
+                const smooth=t*t*(3-2*t);
+                height=Math.max(height,f.height*(1-smooth));
+            }
+            return height;
+        }
         function getHillHeightAt(x,z) {
             let height = 0;
             for (const h of hillDefinitions) {
@@ -1045,7 +1062,7 @@
             return height;
         }
         function getGroundHeightAt(x,z) {
-            return getHillHeightAt(x,z);
+            return Math.max(getHillHeightAt(x,z),getCityElevationAt(x,z));
         }
         function addHill(x,z,rx,rz,height,mat=hillMat) {
             const definition = {x,z,rx,rz,height};
@@ -1090,6 +1107,27 @@
 
         // 都会：箱形の簡易絵ではなく、窓・屋上設備付きの3Dビルを生成
         addGroundZone(98,-92,150,140,0x555b60,0.03);
+        // 高低差のある歩行可能な地形メッシュ。中央連絡路は高架状、両サイトは緩い坂で上れる
+        function createCityElevationMesh() {
+            const nx=90, nz=84, minX=23, maxX=173, minZ=-162, maxZ=-22;
+            const positions=[], indices=[];
+            for(let iz=0;iz<=nz;iz++) for(let ix=0;ix<=nx;ix++) {
+                const x=minX+(maxX-minX)*ix/nx;
+                const z=minZ+(maxZ-minZ)*iz/nz;
+                positions.push(x,getCityElevationAt(x,z)+0.045,z);
+            }
+            for(let iz=0;iz<nz;iz++) for(let ix=0;ix<nx;ix++) {
+                const a=iz*(nx+1)+ix, b=a+1, c=a+nx+1, d=c+1;
+                indices.push(a,c,b,b,c,d);
+            }
+            const geometry=new THREE.BufferGeometry();
+            geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+            geometry.setIndex(indices); geometry.computeVertexNormals();
+            const material=new THREE.MeshStandardMaterial({color:0x626a70,roughness:0.96,side:THREE.DoubleSide});
+            const mesh=new THREE.Mesh(geometry,material);
+            mesh.receiveShadow=true; scene.add(mesh);
+        }
+        createCityElevationMesh();
         const cityRoadMat = new THREE.MeshStandardMaterial({color:0x30363b, roughness:0.95});
         const roadLineMat = new THREE.MeshStandardMaterial({color:0xd9d2a0, roughness:0.9});
         const glassMats = [
@@ -2185,7 +2223,7 @@
 
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
         // 毎回、都会マップ南側の固定スタート地点から開始・復帰
-        const CITY_START_POSITION = {x:98,z:-145};
+        const CITY_START_POSITION = {x:98,z:-130};
         function respawnPlayer() {
             const spawn = CITY_START_POSITION;
             playerPos.set(spawn.x, getGroundHeightAt(spawn.x,spawn.z) + 1.6, spawn.z);
