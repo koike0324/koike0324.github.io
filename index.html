@@ -2222,10 +2222,22 @@
         }
 
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
-        // 毎回、都会マップ南側の固定スタート地点から開始・復帰
-        const CITY_START_POSITION = {x:98,z:-130};
+        // 遮蔽物や建物の中に重ならない安全な位置を探して開始・復帰
+        const CITY_START_PREFERRED = {x:98,z:-145};
+        function findCityStartPosition() {
+            for (let radius = 0; radius <= 24; radius += 1) {
+                for (let step = 0; step < 32; step++) {
+                    const angle = step * Math.PI / 16;
+                    const x = CITY_START_PREFERRED.x + Math.cos(angle) * radius;
+                    const z = CITY_START_PREFERRED.z + Math.sin(angle) * radius;
+                    if (x < WORLD_BOUNDS.minX + 2 || x > WORLD_BOUNDS.maxX - 2 || z < WORLD_BOUNDS.minZ + 2 || z > WORLD_BOUNDS.maxZ - 2) continue;
+                    if (!checkCollision(x, z, PLAYER_RADIUS + 0.25)) return {x,z};
+                }
+            }
+            return {x:78,z:-145};
+        }
         function respawnPlayer() {
-            const spawn = CITY_START_POSITION;
+            const spawn = findCityStartPosition();
             playerPos.set(spawn.x, getGroundHeightAt(spawn.x,spawn.z) + 1.6, spawn.z);
             playerHP = MAX_PLAYER_HP;
             playerDeathPending = false;
