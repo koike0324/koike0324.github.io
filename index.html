@@ -34,6 +34,20 @@
         #start-screen, #start-screen * { pointer-events: auto !important; }
         #start-screen { isolation: isolate; }
         #start-panel { position: relative; z-index: 1; flex: 0 0 auto; margin: auto 0; }
+        /* スタート画面の各操作ボタンを独立したクリック面として最前面に配置 */
+        #start-screen button, #start-screen input {
+            position: relative !important;
+            z-index: 2147483647 !important;
+            pointer-events: auto !important;
+            touch-action: manipulation;
+        }
+        #start-screen #mode-options,
+        #start-screen #control-options,
+        #start-screen #weapon-select-options {
+            position: relative;
+            z-index: 2147483646;
+            pointer-events: auto !important;
+        }
         #start-panel {
             width: min(520px, 100%); padding: 36px 28px;
             border: 1px solid rgba(255,255,255,.24); border-radius: 18px;
