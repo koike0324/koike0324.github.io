@@ -1812,21 +1812,24 @@
                 minimapCtx.fill();
             }
 
-            minimapCtx.fillStyle = '#00ff00';
+            // プレイヤーを進行方向が分かるブーメラン型で表示
             const playerPx = mapX(playerPos.x);
             const playerPy = mapY(playerPos.z);
+            minimapCtx.save();
+            minimapCtx.translate(playerPx, playerPy);
+            minimapCtx.rotate(yaw - Math.PI / 2);
             minimapCtx.beginPath();
-            minimapCtx.arc(playerPx, playerPy, 4, 0, Math.PI * 2);
+            minimapCtx.moveTo(0, -10);
+            minimapCtx.lineTo(10, 7);
+            minimapCtx.quadraticCurveTo(3, 4, 0, 1);
+            minimapCtx.quadraticCurveTo(-3, 4, -10, 7);
+            minimapCtx.closePath();
+            minimapCtx.fillStyle = '#00ff00';
             minimapCtx.fill();
-
-            minimapCtx.strokeStyle = '#00ff00';
-            minimapCtx.lineWidth = 2;
-            minimapCtx.beginPath();
-            minimapCtx.moveTo(playerPx, playerPy);
-            const dirX = Math.sin(yaw) * 8;
-            const dirZ = Math.cos(yaw) * 8;
-            minimapCtx.lineTo(playerPx + dirX, playerPy - dirZ);
+            minimapCtx.lineWidth = 1.5;
+            minimapCtx.strokeStyle = '#ffffff';
             minimapCtx.stroke();
+            minimapCtx.restore();
         }
 
         const keys = {};
@@ -2367,7 +2370,8 @@
             updatePlayerHealthUI();
             velocityY = 0;
             isGrounded = true;
-            yaw = 0;
+            // 開始・復帰時はBサイト側の高台（zが小さい方向ではなく南側）を向く
+            yaw = Math.PI;
             pitch = -0.35;
             clearInputState();
             return spawn;
