@@ -1090,10 +1090,6 @@
             if (x >= 100 && x <= 108 && z > -118 && z <= -104) {
                 height = Math.max(height,Math.min(2.8,Math.floor((-z-104)/2)*0.4));
             }
-            // Bサイト南側の中央階段：開始地点から高台へ上り下りできる
-            if (x >= 94 && x <= 102 && z >= -154 && z < -140) {
-                height = Math.max(height,Math.min(2.8,Math.floor((z+154)/2)*0.4));
-            }
             // スタート地点に最も近いBサイト高台の西・東両側にも階段を追加
             if (x >= 74 && x < 88 && z >= -134 && z <= -125) {
                 height = Math.max(height,Math.min(2.8,Math.floor((x-74)/2)*0.4));
@@ -1212,9 +1208,8 @@
         // 東側も同じ位置に階段入口を設ける
         addPlatformSideWall(108.4,-136.75,0.8,6.5,2.8);
         addPlatformSideWall(108.4,-121.5,0.8,7,2.8);
-        // Bサイト南側：開始地点から高台へ出入りできる中央階段を確保
-        addPlatformSideWall(91,-140.4,6,0.8,2.8);
-        addPlatformSideWall(105,-140.4,6,0.8,2.8);
+        // Bサイト南側の正面は坂を設けず、側面と同じ高さの壁で閉じる
+        addPlatformSideWall(98,-140.4,20,0.8,2.8);
         addPlatformSideWall(94,-117.6,12,0.8,2.8);
         // ミッド高架：東側の階段入口以外を壁で閉じる
         addPlatformSideWall(91.6,-94,0.8,28,3.2);
@@ -1365,7 +1360,7 @@
             mesh.castShadow = true; mesh.receiveShadow = true;
             mesh.userData.blocksShots = true;
             scene.add(mesh);
-            colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,width:w,depth:d,height:h});
+            colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:baseY,width:w,depth:d,height:h});
         }
         for (const [x,z,w,h,d,mat] of tacticalCover) addCityCoverBox(x,z,w,h,d,mat);
         // 広場の射線を分断する追加コンテナ。左右に抜け道を残し、遮蔽物の間を移動できる配置
@@ -2320,9 +2315,14 @@
             startReload();
         });
 
-        function checkCollision(x, z, radius) {
+        function checkCollision(x, z, radius, bottomY = 0, topY = 1.8) {
             for (const c of colliders) {
                 if (c.type === 'ellipse') continue; // 丘は通行可能な地形として扱う
+
+                // プレイヤーやダミーの高さと障害物の高さが重なる場合だけ衝突させる
+                const obstacleBottom = c.minY ?? 0;
+                const obstacleTop = obstacleBottom + (c.height ?? 2);
+                if (topY <= obstacleBottom || bottomY >= obstacleTop) continue;
 
                 const closestX = Math.max(c.minX, Math.min(x, c.maxX));
                 const closestZ = Math.max(c.minZ, Math.min(z, c.maxZ));
@@ -2845,10 +2845,10 @@
                 // 地上では急な段差を防ぎ、ジャンプ中・落下中は高低差を越えられるようにする
                 return !isGrounded || nextFloor <= currentFloor + MAX_STEP_UP;
             };
-            if (!checkCollision(nX, playerPos.z, PLAYER_RADIUS) && canStepUpTo(nX,playerPos.z)) {
+            if (!checkCollision(nX, playerPos.z, PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + 0.2) && canStepUpTo(nX,playerPos.z)) {
                 playerPos.x = nX;
             }
-            if (!checkCollision(playerPos.x, nZ, PLAYER_RADIUS) && canStepUpTo(playerPos.x,nZ)) {
+            if (!checkCollision(playerPos.x, nZ, PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + 0.2) && canStepUpTo(playerPos.x,nZ)) {
                 playerPos.z = nZ;
             }
 
