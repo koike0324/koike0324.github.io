@@ -40,6 +40,11 @@
         #start-title { margin: 0 0 8px; font-size: clamp(30px, 7vw, 48px); letter-spacing: 2px; }
         #start-subtitle { margin: 0 0 24px; color: #a9c8d8; font-size: 14px; letter-spacing: 3px; }
         #start-description { margin: 0 auto 18px; color: #d5e0e8; line-height: 1.8; font-size: 14px; }
+        #mode-title { margin:18px 0 10px; color:#c8dce9; font-size:13px; letter-spacing:1.5px; }
+        #mode-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:0 auto 12px; }
+        .mode-option { min-height:48px; padding:10px 8px; border:1px solid rgba(255,255,255,.25); border-radius:9px; background:rgba(255,255,255,.07); color:#eaf5fb; font-size:14px; font-weight:700; cursor:pointer; touch-action:manipulation; }
+        .mode-option.selected { border-color:#45c7ff; background:rgba(25,145,205,.32); box-shadow:inset 0 0 0 1px #45c7ff,0 0 14px rgba(40,170,230,.18); }
+        #mode-status { min-height:18px; margin:0 0 12px; color:#9edfff; font-size:12px; }
         #spawn-title { margin: 18px 0 10px; color: #c8dce9; font-size: 13px; letter-spacing: 1.5px; }
         #control-title { margin: 18px 0 10px; color: #c8dce9; font-size: 13px; letter-spacing: 1.5px; }
         #control-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; margin: 0 auto 12px; }
@@ -169,6 +174,9 @@
         #reload-bar-fill { width: 0%; height: 100%; background: #00ffcc; }
 
         #ammo-display { position: absolute; top: 20px; left: 20px; font-size: 28px; font-weight: bold; color: #000; text-shadow: 1px 1px 2px rgba(255,255,255,0.8); }
+        #training-stats { display:none; position:absolute; top:88px; left:20px; z-index:25; padding:8px 11px; border:1px solid rgba(255,255,255,.7); border-radius:8px; background:rgba(4,15,25,.82); color:#fff; font-size:13px; font-weight:800; line-height:1.6; text-shadow:0 1px 2px #000; pointer-events:none; }
+        body.training-mode #training-stats { display:block; }
+        body.training-mode #dummy-retaliation-toggle { opacity:.55; pointer-events:none; }
         #weapon-display { position: absolute; top: 60px; left: 20px; font-size: 16px; font-weight: bold; color: #000; text-shadow: 1px 1px 2px rgba(255,255,255,0.8); }
         #pause-open-button {
             position:fixed !important; top:104px !important; left:20px !important;
@@ -710,7 +718,13 @@
         <div id="start-panel">
             <h1 id="start-title">FPS ARENA</h1>
             <p id="start-subtitle">TACTICAL COMBAT</p>
-            <p id="start-description">最初に出現するエリアを選択しよう。選んだエリア内でリスポーンするよ。</p>
+            <p id="start-description">ゲームモードを選んでから、出現エリアや武器を設定しよう。</p>
+            <h2 id="mode-title">GAME MODE</h2>
+            <div id="mode-options" role="group" aria-label="ゲームモード">
+                <button class="mode-option selected" type="button" data-mode="standard" aria-pressed="true">⚔️ 通常戦闘</button>
+                <button class="mode-option" type="button" data-mode="training" aria-pressed="false">🎯 射撃訓練場</button>
+            </div>
+            <p id="mode-status" aria-live="polite">通常戦闘：マップ内でダミーと戦う</p>
             <h2 id="spawn-title">RESPAWN LOCATION</h2>
             <div id="spawn-options" role="group" aria-label="リスポーンエリア">
                 <button class="spawn-option selected" type="button" data-area="plains" aria-pressed="true">🌿 平原</button>
@@ -802,6 +816,7 @@
         </div>
     </div>
 
+    <div id="training-stats" aria-live="polite">命中率：0%<br>命中：0 / 0</div>
     <div id="health-hud" role="status" aria-label="プレイヤー体力">
             <div id="health-label-row"><span>HP</span><span id="health-value">100 / 100</span></div>
             <div id="health-bar-bg"><div id="health-bar-fill"></div></div>
@@ -1577,6 +1592,11 @@
         let selectedSpawnArea = 'plains';
         let activeSpawnArea = 'plains';
         let selectedControlMode = 'pc';
+        let selectedGameMode = 'standard';
+        let trainingMode = false;
+        let trainingShots = 0;
+        let trainingHits = 0;
+        const trainingTargetBases = [];
 
         const reloadUI = document.getElementById('reload-container');
         const reloadBar = document.getElementById('reload-bar-fill');
@@ -1940,20 +1960,21 @@
         function shoot() {
             if (isPaused) return;
             const weapon = weapons[currentWeapon];
-            if (ammo <= 0 || isReloading) return;
+            if ((!trainingMode && ammo <= 0) || isReloading) return;
             const now = Date.now() / 1000;
             if (now - lastShotTime < weapon.fireRate) return;
 
             lastShotTime = now;
-            ammo--;
-            document.getElementById('ammo-display').innerText = `${ammo} / ${weapon.maxAmmo}`;
+            if (!trainingMode) ammo--;
+            if (trainingMode) trainingShots++;
+            document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapon.maxAmmo}`;
             gunGroup.position.z += 0.22;
 
             const blockers = scene.children.filter(object => object.userData.blocksShots);
             const targetMeshes = targets.filter(target => target.scale.x !== 0);
             const dummyMeshes = [];
             for (const dummy of dummies) {
-                if (!dummy.isAlive) continue;
+                if (!dummy.isAlive || trainingMode) continue;
                 for (const mesh of [dummy.body, dummy.head, dummy.leftArm, dummy.rightArm, dummy.leftLeg, dummy.rightLeg]) {
                     dummyMeshes.push(mesh);
                 }
@@ -2022,8 +2043,8 @@
                         targetHit = true;
                         setTimeout(() => {
                             target.scale.set(1, 1, 1);
-                            const pos = findOpenPosition(2);
-                            target.position.set(pos.x, 2 + Math.random() * 4, pos.z);
+                            if (trainingMode && target.userData.rangeBase) target.position.copy(target.userData.rangeBase);
+                            else { const pos = findOpenPosition(2); target.position.set(pos.x, 2 + Math.random() * 4, pos.z); }
                         }, 2000);
                     }
                     continue;
@@ -2045,6 +2066,11 @@
                 damagedDummies.set(dummy, (damagedDummies.get(dummy) || 0) + actualDamage);
             }
 
+            if (trainingMode && targetHit) trainingHits++;
+            if (trainingMode) {
+                const accuracy = trainingShots ? Math.round(trainingHits / trainingShots * 100) : 0;
+                document.getElementById('training-stats').innerHTML = `命中率：${accuracy}%<br>命中：${trainingHits} / ${trainingShots}`;
+            }
             for (const [targetId, totalDamage] of damagedPlayers) {
                 window.FPSOnlineClient?.sendEvent?.({
                     type: 'damage',
@@ -2080,12 +2106,13 @@
 
             updateShotgunReticle();
             document.getElementById('weapon-display').innerText = currentWeapon.toUpperCase();
-            document.getElementById('ammo-display').innerText = `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
+            document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
             createGunModel(currentWeapon);
             setAiming(false);
         }
 
         function startReload() {
+            if (trainingMode) return;
             const weapon = weapons[currentWeapon];
             if (!isReloading && ammo < weapon.maxAmmo) {
                 isReloading = true;
@@ -2208,6 +2235,7 @@
         }
 
         function updateDummies(delta) {
+            if (trainingMode) return;
             for (const dummy of dummies) {
                 if (!dummy.isAlive) {
                     dummy.respawnTimer = Math.max(0, dummy.respawnTimer - delta);
@@ -2530,6 +2558,20 @@
                     : '選択中：画面で操作（画面上のボタン）';
             });
         });
+        const modeOptionButtons = [...document.querySelectorAll('.mode-option')];
+        const modeStatus = document.getElementById('mode-status');
+        modeOptionButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                if (gameStarted) return;
+                selectedGameMode = button.dataset.mode;
+                modeOptionButtons.forEach(option => {
+                    const selected = option === button;
+                    option.classList.toggle('selected', selected);
+                    option.setAttribute('aria-pressed', String(selected));
+                });
+                modeStatus.textContent = selectedGameMode === 'training' ? '射撃訓練場：動く標的・命中率表示・弾数無制限' : '通常戦闘：マップ内でダミーと戦う';
+            });
+        });
         const spawnOptionButtons = [...document.querySelectorAll('.spawn-option')];
         const spawnStatus = document.getElementById('spawn-status');
         spawnOptionButtons.forEach(button => {
@@ -2552,16 +2594,36 @@
                 weaponSelectStatus.textContent = 'ゲーム開始前に武器を2つ選んでね。';
                 return;
             }
+            trainingMode = selectedGameMode === 'training';
+            document.body.classList.toggle('training-mode', trainingMode);
+            trainingShots = 0; trainingHits = 0;
+            document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
             currentWeapon = selectedWeapons[0];
             selectedWeapons.forEach(id => { ammoByWeapon[id] = weapons[id].maxAmmo; });
             ammo = ammoByWeapon[currentWeapon];
             document.getElementById('weapon-display').innerText = currentWeapon.toUpperCase();
-            document.getElementById('ammo-display').innerText = `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
+            document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
             createGunModel(currentWeapon);
             updateShotgunReticle();
             setAiming(false);
             applyControlMode();
             respawnPlayer(true);
+            dummies.forEach(dummy => { dummy.group.visible = !trainingMode; });
+            trainingTargetBases.length = 0;
+            if (trainingMode) {
+                const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+                const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+                targets.forEach((target, index) => {
+                    const row = Math.floor(index / 4), col = index % 4;
+                    const base = playerPos.clone().add(forward.clone().multiplyScalar(13 + row * 7)).add(right.clone().multiplyScalar((col - 1.5) * (2.8 + row * 1.2)));
+                    base.y = getGroundHeightAt(base.x, base.z) + 2.2 + (col % 2) * 1.2;
+                    target.position.copy(base); target.scale.set(1,1,1);
+                    target.userData.rangeBase = base.clone(); target.userData.rangePhase = index * 0.8;
+                    trainingTargetBases.push(target);
+                });
+            } else {
+                targets.forEach(target => { const pos = findOpenPosition(1); target.position.set(pos.x,2+Math.random()*4,pos.z); target.scale.set(1,1,1); });
+            }
             gameStarted = true;
             pauseOpenButton.style.display = 'block';
             document.getElementById('start-screen').style.display = 'none';
@@ -2597,6 +2659,15 @@
                 avatar.rotation.y += yawDiff * remoteLerp;
             }
             updateAutoAim(delta);
+            if (trainingMode) {
+                const t = clock.elapsedTime;
+                for (const target of trainingTargetBases) {
+                    if (target.scale.x === 0 || !target.userData.rangeBase) continue;
+                    const base = target.userData.rangeBase;
+                    target.position.x = base.x + Math.sin(t * 1.7 + target.userData.rangePhase) * 2.4;
+                    target.position.z = base.z + Math.cos(t * 1.15 + target.userData.rangePhase) * 0.8;
+                }
+            }
             camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
 
             if (selectedControlMode === 'pc') {
