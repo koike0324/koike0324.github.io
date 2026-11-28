@@ -1050,9 +1050,9 @@
             if (x >= 100 && x <= 108 && z > -118 && z <= -104) {
                 height = Math.max(height,Math.min(2.8,Math.floor((-z-104)/2)*0.4));
             }
-            // ミッド高架へ上る短い階段
-            if (x >= 104 && x <= 112 && z >= -80 && z < -66) {
-                height = Math.max(height,Math.min(3.2,Math.floor((-z-66)/2)*0.46));
+            // ミッド高架の東側階段：東から西へ7段で上る
+            if (x >= 104 && x <= 118 && z >= -108 && z <= -80) {
+                height = Math.max(height,Math.min(3.2,Math.floor((118-x)/2)*0.46));
             }
             return height;
         }
@@ -1136,6 +1136,30 @@
             mesh.receiveShadow=true; scene.add(mesh);
         }
         createCityElevationMesh();
+
+        // 高台の側面を物理的な壁で囲み、階段の入口だけを開ける
+        function addPlatformSideWall(cx,cz,w,d,h) {
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),cityBoundaryMat);
+            wall.position.set(cx,h/2,cz);
+            wall.castShadow = true;
+            wall.receiveShadow = true;
+            scene.add(wall);
+            colliders.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2,width:w,depth:d,height:h});
+        }
+        // Aサイト：南側のx=88〜96だけ階段入口として開放
+        addPlatformSideWall(87.6,-55,0.8,22,2.8);
+        addPlatformSideWall(108.4,-55,0.8,22,2.8);
+        addPlatformSideWall(98,-43.6,20,0.8,2.8);
+        addPlatformSideWall(102,-66.4,12,0.8,2.8);
+        // Bサイト：北側のx=100〜108だけ階段入口として開放
+        addPlatformSideWall(87.6,-129,0.8,22,2.8);
+        addPlatformSideWall(108.4,-129,0.8,22,2.8);
+        addPlatformSideWall(98,-140.4,20,0.8,2.8);
+        addPlatformSideWall(94,-117.6,12,0.8,2.8);
+        // ミッド高架：東側の階段入口以外を壁で閉じる
+        addPlatformSideWall(91.6,-94,0.8,28,3.2);
+        addPlatformSideWall(98,-108.4,12,0.8,3.2);
+        addPlatformSideWall(98,-79.6,12,0.8,3.2);
         // 他エリアの地形が視界に入らないよう、都会マップの外周を高い防音壁で囲う
         const cityBoundaryMat = new THREE.MeshStandardMaterial({color:0x343b43,roughness:0.95});
         function addCityBoundaryWall(x,z,w,d) {
