@@ -2761,10 +2761,17 @@
             const nX = Math.max(WORLD_BOUNDS.minX + PLAYER_RADIUS, Math.min(playerPos.x + moveVec.x, WORLD_BOUNDS.maxX - PLAYER_RADIUS));
             const nZ = Math.max(WORLD_BOUNDS.minZ + PLAYER_RADIUS, Math.min(playerPos.z + moveVec.z, WORLD_BOUNDS.maxZ - PLAYER_RADIUS));
 
-            if (!checkCollision(nX, playerPos.z, PLAYER_RADIUS)) {
+            // 高台の側面から直接よじ登れないようにし、階段の一段分だけ上昇を許可
+            const MAX_STEP_UP = 0.46;
+            const canStepUpTo = (x,z) => {
+                const currentFloor = getGroundHeightAt(playerPos.x,playerPos.z);
+                const nextFloor = getGroundHeightAt(x,z);
+                return nextFloor <= currentFloor + MAX_STEP_UP;
+            };
+            if (!checkCollision(nX, playerPos.z, PLAYER_RADIUS) && canStepUpTo(nX,playerPos.z)) {
                 playerPos.x = nX;
             }
-            if (!checkCollision(playerPos.x, nZ, PLAYER_RADIUS)) {
+            if (!checkCollision(playerPos.x, nZ, PLAYER_RADIUS) && canStepUpTo(playerPos.x,nZ)) {
                 playerPos.z = nZ;
             }
 
