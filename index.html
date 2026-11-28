@@ -831,6 +831,39 @@
             <div id="health-bar-bg"><div id="health-bar-fill"></div></div>
         </div>
     
+    <script>
+        // 起動時エラーとスタート画面の入力到達状況を画面上で確認する診断表示
+        (() => {
+            const panel = document.createElement('div');
+            panel.id = 'startup-diagnostic';
+            panel.style.cssText = 'position:fixed;left:8px;top:8px;z-index:2147483647;max-width:calc(100vw - 16px);padding:7px 10px;border-radius:7px;background:rgba(120,20,20,.92);color:#fff;font:12px/1.5 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;display:none;';
+            document.addEventListener('DOMContentLoaded', () => document.body.appendChild(panel));
+            const show = message => {
+                if (!panel.isConnected) document.body.appendChild(panel);
+                panel.style.display = 'block';
+                panel.textContent = message;
+            };
+            window.addEventListener('error', event => {
+                show('ゲーム起動エラー: ' + (event.message || '読み込みエラー') +
+                    (event.filename ? '\\n' + event.filename.split('/').pop() + ':' + event.lineno : ''));
+            });
+            window.addEventListener('unhandledrejection', event => {
+                const reason = event.reason;
+                show('非同期エラー: ' + (reason && reason.message ? reason.message : String(reason)));
+            });
+            document.addEventListener('click', event => {
+                const button = event.target.closest && event.target.closest('#start-screen button');
+                if (button) {
+                    if (!panel.isConnected) document.body.appendChild(panel);
+                    panel.style.display = 'block';
+                    panel.style.background = 'rgba(10,75,35,.92)';
+                    panel.textContent = '入力検査: ' + (button.textContent || button.id).trim() + ' にクリックが届きました';
+                    window.setTimeout(() => { if (panel.textContent.startsWith('入力検査:')) panel.style.display = 'none'; }, 2500);
+                }
+            }, true);
+        })();
+    </script>
+
     <script type="importmap">
         { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
     </script>
