@@ -1074,7 +1074,7 @@
         // 都会マップは平らな屋上・直角の段差・階段で構成する
         const cityPlatforms = [
             {minX:88,maxX:108,minZ:-66,maxZ:-44,height:2.8},   // Aサイト高台
-            {minX:88,maxX:108,minZ:-140,maxZ:-118,height:2.8}, // Bサイト高台
+            {minX:88,maxX:108,minZ:-140,maxZ:-118,height:3.2}, // Bサイト高台
             {minX:92,maxX:104,minZ:-108,maxZ:-80,height:3.2}   // ミッド高架
         ];
         function getCityElevationAt(x,z) {
@@ -1088,14 +1088,14 @@
             }
             // Bサイト北側階段：7段、1段あたり0.4m
             if (x >= 100 && x <= 108 && z > -118 && z <= -104) {
-                height = Math.max(height,Math.min(2.8,Math.floor((-z-104)/2)*0.4));
+                height = Math.max(height,Math.min(3.2,Math.floor((-z-104)/2)*0.46));
             }
             // スタート地点に最も近いBサイト高台の西・東両側にも階段を追加
             if (x >= 74 && x < 88 && z >= -134 && z <= -125) {
-                height = Math.max(height,Math.min(2.8,Math.floor((x-74)/2)*0.4));
+                height = Math.max(height,Math.min(3.2,Math.floor((x-74)/2)*0.53));
             }
             if (x > 108 && x <= 122 && z >= -134 && z <= -125) {
-                height = Math.max(height,Math.min(2.8,Math.floor((122-x)/2)*0.4));
+                height = Math.max(height,Math.min(3.2,Math.floor((122-x)/2)*0.53));
             }
             // ミッド高架の東側階段：東から西へ7段で上る
             if (x >= 104 && x <= 118 && z >= -108 && z <= -80) {
@@ -1203,14 +1203,14 @@
         addPlatformSideWall(102,-66.4,12,0.8,2.8);
         // Bサイト：北側に加え、西・東の両側も階段入口を開放
         // 西側の壁は階段幅（z=-134〜-125）を避けて前後に分割
-        addPlatformSideWall(87.6,-136.75,0.8,6.5,2.8);
-        addPlatformSideWall(87.6,-121.5,0.8,7,2.8);
+        addPlatformSideWall(87.6,-136.75,0.8,6.5,3.2);
+        addPlatformSideWall(87.6,-121.5,0.8,7,3.2);
         // 東側も同じ位置に階段入口を設ける
-        addPlatformSideWall(108.4,-136.75,0.8,6.5,2.8);
-        addPlatformSideWall(108.4,-121.5,0.8,7,2.8);
+        addPlatformSideWall(108.4,-136.75,0.8,6.5,3.2);
+        addPlatformSideWall(108.4,-121.5,0.8,7,3.2);
         // Bサイト南側の正面は坂を設けず、側面と同じ高さの壁で閉じる
-        addPlatformSideWall(98,-140.4,20,0.8,2.8);
-        addPlatformSideWall(94,-117.6,12,0.8,2.8);
+        addPlatformSideWall(98,-140.4,20,0.8,3.2);
+        addPlatformSideWall(94,-117.6,12,0.8,3.2);
         // ミッド高架：東側の階段入口以外を壁で閉じる
         addPlatformSideWall(91.6,-94,0.8,28,3.2);
         addPlatformSideWall(98,-108.4,12,0.8,3.2);
@@ -1936,7 +1936,7 @@
             const d = Math.min(dist, 50);
             const a = dist > 0 ? Math.atan2(dy, dx) : 0;
             knob.style.transform = `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`;
-            moveR = -(d / 50) * Math.cos(a);
+            moveR = (d / 50) * Math.cos(a);
             moveF = -(d / 50) * Math.sin(a);
         }
 
