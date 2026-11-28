@@ -725,14 +725,6 @@
                 <button class="mode-option" type="button" data-mode="training" aria-pressed="false">🎯 射撃訓練場</button>
             </div>
             <p id="mode-status" aria-live="polite">通常戦闘：マップ内でダミーと戦う</p>
-            <h2 id="spawn-title">RESPAWN LOCATION</h2>
-            <div id="spawn-options" role="group" aria-label="リスポーンエリア">
-                <button class="spawn-option selected" type="button" data-area="plains" aria-pressed="true">🌿 平原</button>
-                <button class="spawn-option" type="button" data-area="hills" aria-pressed="false">⛰️ 丘</button>
-                <button class="spawn-option" type="button" data-area="city" aria-pressed="false">🏙️ 都会</button>
-                <button class="spawn-option" type="button" data-area="random" aria-pressed="false">🎲 ランダム</button>
-            </div>
-            <p id="spawn-status" aria-live="polite">選択中：平原</p>
             <h2 id="control-title">CONTROL TYPE</h2>
             <div id="control-options" role="group" aria-label="操作方法">
                 <button class="control-option selected" type="button" data-control="pc" aria-pressed="true">⌨️ PCで操作</button>
@@ -1208,6 +1200,24 @@
             [158,-58,13,16,25],[78,-38,16,14,21]
         ];
         outerCityBuildings.forEach((b,i)=>createCityBuilding(...b,i+cityBuildings.length));
+        // VALORANT風のオリジナル3レーン構造：北側Aサイト・中央ミッド・南側Bサイト
+        // 低い遮蔽物は射線を切りつつ、左右から回り込める間隔を確保
+        const siteCoverMat = new THREE.MeshStandardMaterial({color:0x777f85, roughness:0.92});
+        const siteCrateMat = new THREE.MeshStandardMaterial({color:0x8a7258, roughness:0.95});
+        const tacticalCover = [
+            // Aサイト：北側の設置エリア
+            [88,-48,5.5,2.2,2.2,siteCoverMat],[108,-62,5.5,2.2,2.2,siteCoverMat],
+            [98,-55,3.2,2.8,3.2,siteCrateMat],
+            // ミッド：中央交差点の視線を遮る壁
+            [91,-91,2.0,2.4,7.5,siteCoverMat],[105,-93,2.0,2.4,7.5,siteCoverMat],
+            // Bサイト：南側の広場とコンテナ
+            [88,-123,5.5,2.2,2.2,siteCoverMat],[108,-137,5.5,2.2,2.2,siteCoverMat],
+            [98,-130,3.5,2.8,3.5,siteCrateMat],
+            // 左右ルートの小さな遮蔽物
+            [61,-75,4.5,2.0,2.0,siteCrateMat],[135,-108,4.5,2.0,2.0,siteCrateMat]
+        ];
+        for (const [x,z,w,h,d,mat] of tacticalCover) addBox(x,z,w,h,d,mat);
+
         // 街路灯を道路沿いに配置
         const lampMat = new THREE.MeshStandardMaterial({color:0x30343a, metalness:0.65, roughness:0.4});
         const lampLightMat = new THREE.MeshStandardMaterial({color:0xffe6a3, emissive:0xffc766, emissiveIntensity:0.65});
@@ -1298,7 +1308,8 @@
             hills:  { minX: -177.5, maxX: -32.5, minZ: -167, maxZ: 3, centerX: -105, centerZ: -82 },
             city:   { minX: 23, maxX: 173, minZ: -162, maxZ: -22, centerX: 98, centerZ: -92 }
         };
-        const WORLD_BOUNDS = { minX: -177.5, maxX: 173, minZ: -167, maxZ: 67 };
+        // 都会エリア1区画にマップを集約。外周を越えられないコンパクトな対戦エリア
+        const WORLD_BOUNDS = { minX: 23, maxX: 173, minZ: -162, maxZ: -22 };
         const DUMMY_BOUNDS = WORLD_BOUNDS;
         function findOpenPosition(margin = 2, maxAttempts = 100) {
             for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -1338,7 +1349,7 @@
         }
 
         // 平原・丘・都会の中央に1体ずつ配置。倒されたら同じ中央付近へ復帰
-        const DUMMY_AREAS = ['plains', 'hills', 'city'];
+        const DUMMY_AREAS = ['city'];
         const dummies = DUMMY_AREAS.map(area => {
             const pos = findAreaCenterSpawn(area, 1.2);
             const dummy = createDummy(pos.x, pos.z);
@@ -1589,8 +1600,6 @@
                 : 'linear-gradient(90deg,#ef4444,#dc2626)';
         }
         updatePlayerHealthUI();
-        let selectedSpawnArea = 'plains';
-        let activeSpawnArea = 'plains';
         let selectedControlMode = 'pc';
         let selectedGameMode = 'standard';
         let trainingMode = false;
@@ -2175,29 +2184,10 @@
         }
 
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
-        const SPAWN_POINTS = {
-            plains: [[-57,18],[58,18],[-57,-42],[58,-42],[-2,33],[53,33]],
-            hills: [[-168,0],[-40,0],[-168,-115],[-35,-165],[-170,-80],[-40,-20]],
-            city: [[98,-92],[98,-38],[98,-145],[30,-92],[170,-92]]
-        };
-        const SPAWN_AREA_NAMES = {plains:'平原', hills:'丘', city:'都会'};
-        function getSpawnPosition(area) {
-            const candidates = (SPAWN_POINTS[area] || SPAWN_POINTS.plains)
-                .filter(([x,z]) => !checkCollision(x,z,PLAYER_RADIUS + 0.25));
-            const pool = candidates.length ? candidates : SPAWN_POINTS[area] || SPAWN_POINTS.plains;
-            const [x,z] = pool[Math.floor(Math.random() * pool.length)];
-            return {x,z};
-        }
-
-        // エリア選択を維持して再出現。random選択時だけ、復帰ごとにエリアも抽選する
-        function respawnPlayer(rerollRandomArea = true) {
-            if (selectedSpawnArea === 'random' && rerollRandomArea) {
-                const areas = ['plains','hills','city'];
-                activeSpawnArea = areas[Math.floor(Math.random() * areas.length)];
-            } else if (selectedSpawnArea !== 'random') {
-                activeSpawnArea = selectedSpawnArea;
-            }
-            const spawn = getSpawnPosition(activeSpawnArea);
+        // 毎回、都会マップ南側の固定スタート地点から開始・復帰
+        const CITY_START_POSITION = {x:98,z:-145};
+        function respawnPlayer() {
+            const spawn = CITY_START_POSITION;
             playerPos.set(spawn.x, getGroundHeightAt(spawn.x,spawn.z) + 1.6, spawn.z);
             playerHP = MAX_PLAYER_HP;
             playerDeathPending = false;
@@ -2570,22 +2560,6 @@
                     option.setAttribute('aria-pressed', String(selected));
                 });
                 modeStatus.textContent = selectedGameMode === 'training' ? '射撃訓練場：動く標的・命中率表示・弾数無制限' : '通常戦闘：マップ内でダミーと戦う';
-            });
-        });
-        const spawnOptionButtons = [...document.querySelectorAll('.spawn-option')];
-        const spawnStatus = document.getElementById('spawn-status');
-        spawnOptionButtons.forEach(button => {
-            button.addEventListener('click', () => {
-                if (gameStarted) return;
-                selectedSpawnArea = button.dataset.area;
-                spawnOptionButtons.forEach(option => {
-                    const isSelected = option === button;
-                    option.classList.toggle('selected', isSelected);
-                    option.setAttribute('aria-pressed', String(isSelected));
-                });
-                spawnStatus.textContent = selectedSpawnArea === 'random'
-                    ? '選択中：ランダム（復帰ごとにエリアも抽選）'
-                    : '選択中：' + SPAWN_AREA_NAMES[selectedSpawnArea] + '（エリア内でランダムに出現）';
             });
         });
         document.getElementById('start-button').addEventListener('click', () => {
