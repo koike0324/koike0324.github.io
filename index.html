@@ -2472,14 +2472,14 @@
                 newX = Math.max(areaBounds.minX + 1, Math.min(newX, areaBounds.maxX - 1));
                 newZ = Math.max(areaBounds.minZ + 1, Math.min(newZ, areaBounds.maxZ - 1));
 
-                if (moveSpeed > 0 && !checkCollision(newX, newZ, 0.35)) {
+                if (moveSpeed > 0 && !checkCollision(newX, newZ, 0.35, dummy.group.position.y, dummy.group.position.y + 2.35)) {
                     dummy.group.position.x = newX;
                     dummy.group.position.z = newZ;
                     if (!chasing) dummy.group.rotation.y = moveDir;
                 } else if (moveSpeed > 0) {
                     // 障害物に当たったら横方向だけでも進めるようにする
-                    if (!checkCollision(newX, dummy.group.position.z, 0.35)) dummy.group.position.x = newX;
-                    else if (!checkCollision(dummy.group.position.x, newZ, 0.35)) dummy.group.position.z = newZ;
+                    if (!checkCollision(newX, dummy.group.position.z, 0.35, dummy.group.position.y, dummy.group.position.y + 2.35)) dummy.group.position.x = newX;
+                    else if (!checkCollision(dummy.group.position.x, newZ, 0.35, dummy.group.position.y, dummy.group.position.y + 2.35)) dummy.group.position.z = newZ;
                     else if (!chasing) dummy.moveDir = Math.random() * Math.PI * 2;
                 }
 
