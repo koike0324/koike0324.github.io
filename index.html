@@ -1940,7 +1940,7 @@
             const d = Math.min(dist, 50);
             const a = dist > 0 ? Math.atan2(dy, dx) : 0;
             knob.style.transform = `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`;
-            moveR = -(d / 50) * Math.cos(a);
+            moveR = (d / 50) * Math.cos(a);
             moveF = -(d / 50) * Math.sin(a);
         }
 
