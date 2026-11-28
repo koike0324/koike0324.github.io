@@ -1090,17 +1090,6 @@
             if (x >= 100 && x <= 108 && z > -118 && z <= -104) {
                 height = Math.max(height,Math.min(2.8,Math.floor((-z-104)/2)*0.4));
             }
-            // Bサイト南側の中央階段：開始地点から高台へ上り下りできる
-            if (x >= 94 && x <= 102 && z >= -154 && z < -140) {
-                height = Math.max(height,Math.min(2.8,Math.floor((z+154)/2)*0.4));
-            }
-            // スタート地点に最も近いBサイト高台の西・東両側にも階段を追加
-            if (x >= 74 && x < 88 && z >= -134 && z <= -125) {
-                height = Math.max(height,Math.min(2.8,Math.floor((x-74)/2)*0.4));
-            }
-            if (x > 108 && x <= 122 && z >= -134 && z <= -125) {
-                height = Math.max(height,Math.min(2.8,Math.floor((122-x)/2)*0.4));
-            }
             // ミッド高架の東側階段：東から西へ7段で上る
             if (x >= 104 && x <= 118 && z >= -108 && z <= -80) {
                 height = Math.max(height,Math.min(3.2,Math.floor((118-x)/2)*0.46));
@@ -1191,35 +1180,7 @@
         // 都会マップの壁・高台で共通して使うマテリアル
         const cityBoundaryMat = new THREE.MeshStandardMaterial({color:0x343b43,roughness:0.95});
 
-        // 高台の側面を物理的な壁で囲み、階段の入口だけを開ける
-        function addPlatformSideWall(cx,cz,w,d,h) {
-            const wall = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),cityBoundaryMat);
-            wall.position.set(cx,h/2,cz);
-            wall.castShadow = true;
-            wall.receiveShadow = true;
-            scene.add(wall);
-            colliders.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2,width:w,depth:d,height:h});
-        }
-        // Aサイト：南側のx=88〜96だけ階段入口として開放
-        addPlatformSideWall(87.6,-55,0.8,22,2.8);
-        addPlatformSideWall(108.4,-55,0.8,22,2.8);
-        addPlatformSideWall(98,-43.6,20,0.8,2.8);
-        addPlatformSideWall(102,-66.4,12,0.8,2.8);
-        // Bサイト：北側に加え、西・東の両側も階段入口を開放
-        // 西側の壁は階段幅（z=-134〜-125）を避けて前後に分割
-        addPlatformSideWall(87.6,-136.75,0.8,6.5,2.8);
-        addPlatformSideWall(87.6,-121.5,0.8,7,2.8);
-        // 東側も同じ位置に階段入口を設ける
-        addPlatformSideWall(108.4,-136.75,0.8,6.5,2.8);
-        addPlatformSideWall(108.4,-121.5,0.8,7,2.8);
-        // Bサイト南側：開始地点から高台へ出入りできる中央階段を確保
-        addPlatformSideWall(91,-140.4,6,0.8,2.8);
-        addPlatformSideWall(105,-140.4,6,0.8,2.8);
-        addPlatformSideWall(94,-117.6,12,0.8,2.8);
-        // ミッド高架：東側の階段入口以外を壁で閉じる
-        addPlatformSideWall(91.6,-94,0.8,28,3.2);
-        addPlatformSideWall(98,-108.4,12,0.8,3.2);
-        addPlatformSideWall(98,-79.6,12,0.8,3.2);
+        // 高台の側面を囲う壁は設置しない。端からジャンプして地面へ降りられるようにする。
         // 他エリアの地形が視界に入らないよう、都会マップの外周を高い防音壁で囲う
         function addCityBoundaryWall(x,z,w,d) {
             const wall = new THREE.Mesh(new THREE.BoxGeometry(w,34,d),cityBoundaryMat);
@@ -1379,21 +1340,42 @@
         ];
         for (const [x,z,w,h,d,mat] of extraCityCover) addCityCoverBox(x,z,w,h,d,mat);
 
-        // 街路灯を道路沿いに配置
-        const lampMat = new THREE.MeshStandardMaterial({color:0x30343a, metalness:0.65, roughness:0.4});
-        const lampLightMat = new THREE.MeshStandardMaterial({color:0xffe6a3, emissive:0xffc766, emissiveIntensity:0.65});
-        function addStreetLamp(x,z) {
-            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,5,8),lampMat);
-            pole.position.set(x,2.5,z); scene.add(pole);
-            const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.12,0.12),lampMat);
-            arm.position.set(x+0.65,4.85,z); scene.add(arm);
-            const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.18,0.42),lampLightMat);
-            bulb.position.set(x+1.25,4.72,z); scene.add(bulb);
-            colliders.push({minX:x-0.25,maxX:x+0.25,minZ:z-0.25,maxZ:z+0.25,width:0.5,depth:0.5,height:5});
+        // 電柱：細い円柱・腕金・碍子を分けて作り、見た目と当たり判定を一致させる
+        const utilityPoleMat = new THREE.MeshStandardMaterial({color:0x70563b,roughness:0.92});
+        const utilityMetalMat = new THREE.MeshStandardMaterial({color:0x454b52,metalness:0.55,roughness:0.65});
+        const insulatorMat = new THREE.MeshStandardMaterial({color:0x9da9ad,roughness:0.45});
+        const wireMat = new THREE.LineBasicMaterial({color:0x252a30});
+        const utilityPoles = [];
+        function addUtilityPole(x,z) {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.23,6.4,10),utilityPoleMat);
+            pole.position.set(x,3.2,z); pole.castShadow=true; scene.add(pole);
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(2.0,0.13,0.16),utilityMetalMat);
+            arm.position.set(x,6.15,z); scene.add(arm);
+            for (const offset of [-0.72,0,0.72]) {
+                const insulator = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,0.32,8),insulatorMat);
+                insulator.position.set(x+offset,6.38,z); scene.add(insulator);
+            }
+            // 支柱の太さに合わせた小さな当たり判定にし、周囲を通りやすくする
+            colliders.push({minX:x-0.22,maxX:x+0.22,minZ:z-0.22,maxZ:z+0.22,width:0.44,depth:0.44,height:6.4});
+            utilityPoles.push({x,z});
         }
         for(const z of [-48,-72,-112,-136]) {
-            addStreetLamp(88,z);
-            addStreetLamp(108,z);
+            addUtilityPole(88,z);
+            addUtilityPole(108,z);
+        }
+        // 電線は頭上に配置し、プレイヤーや弾の通行を妨げない
+        for (const x of [88,108]) {
+            const poles=utilityPoles.filter(p=>p.x===x).sort((a,b)=>a.z-b.z);
+            for(let i=0;i<poles.length-1;i++) {
+                const a=poles[i], b=poles[i+1];
+                const curve=new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(x,6.55,a.z),
+                    new THREE.Vector3(x,6.25,(a.z+b.z)/2),
+                    new THREE.Vector3(x,6.55,b.z)
+                ]);
+                const wire=new THREE.Mesh(new THREE.TubeGeometry(curve,16,0.025,5,false),wireMat);
+                scene.add(wire);
+            }
         }
 
         function createDummy(x, z) {
@@ -2859,7 +2841,8 @@
             const canStepUpTo = (x,z) => {
                 const currentFloor = getGroundHeightAt(playerPos.x,playerPos.z);
                 const nextFloor = getGroundHeightAt(x,z);
-                return nextFloor <= currentFloor + MAX_STEP_UP;
+                // 地上では急な段差を防ぎ、ジャンプ中・落下中は高低差を越えられるようにする
+                return !isGrounded || nextFloor <= currentFloor + MAX_STEP_UP;
             };
             if (!checkCollision(nX, playerPos.z, PLAYER_RADIUS) && canStepUpTo(nX,playerPos.z)) {
                 playerPos.x = nX;
