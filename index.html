@@ -1194,6 +1194,9 @@
         }
         createCityElevationMesh();
 
+        // 都会マップの壁・高台で共通して使うマテリアル
+        const cityBoundaryMat = new THREE.MeshStandardMaterial({color:0x343b43,roughness:0.95});
+
         // 高台の側面を物理的な壁で囲み、階段の入口だけを開ける
         function addPlatformSideWall(cx,cz,w,d,h) {
             const wall = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),cityBoundaryMat);
@@ -1222,7 +1225,6 @@
         addPlatformSideWall(98,-108.4,12,0.8,3.2);
         addPlatformSideWall(98,-79.6,12,0.8,3.2);
         // 他エリアの地形が視界に入らないよう、都会マップの外周を高い防音壁で囲う
-        const cityBoundaryMat = new THREE.MeshStandardMaterial({color:0x343b43,roughness:0.95});
         function addCityBoundaryWall(x,z,w,d) {
             const wall = new THREE.Mesh(new THREE.BoxGeometry(w,34,d),cityBoundaryMat);
             wall.position.set(x,17,z);
