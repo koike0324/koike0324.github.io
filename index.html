@@ -1042,9 +1042,9 @@
             for (const p of cityPlatforms) {
                 if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) height = Math.max(height,p.height);
             }
-            // Aサイト東側階段：7段、1段あたり0.4m
+            // Aサイト東側階段：地面側（z=-80）から高台側（z=-66）へ7段で上る
             if (x >= 88 && x <= 96 && z >= -80 && z < -66) {
-                height = Math.max(height,Math.min(2.8,Math.floor((-z-66)/2)*0.4));
+                height = Math.max(height,Math.min(2.8,Math.floor((z+80)/2)*0.4));
             }
             // Bサイト西側階段：7段、1段あたり0.4m
             if (x >= 100 && x <= 108 && z > -118 && z <= -104) {
