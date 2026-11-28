@@ -1082,24 +1082,26 @@
             for (const p of cityPlatforms) {
                 if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) height = Math.max(height,p.height);
             }
-            // Aサイト東側階段：地面側（z=-80）から高台側（z=-66）へ7段で上る
-            if (x >= 88 && x <= 96 && z >= -80 && z < -66) {
-                height = Math.max(height,Math.min(2.8,Math.floor((z+80)/2)*0.4));
+            // 階段を廃止し、地面から高台まで連続したスロープにする
+            // Aサイト東側：z=-80（地面）からz=-66（高台）へ
+            if (x >= 88 && x <= 96 && z >= -80 && z <= -66) {
+                height = Math.max(height,2.8 * ((z + 80) / 14));
             }
-            // Bサイト北側階段：7段、1段あたり0.4m
-            if (x >= 100 && x <= 108 && z > -118 && z <= -104) {
-                height = Math.max(height,Math.min(3.2,Math.floor((-z-104)/2)*0.46));
+            // Bサイト北側：z=-104（地面）からz=-118（高台）へ
+            if (x >= 100 && x <= 108 && z >= -118 && z <= -104) {
+                height = Math.max(height,3.2 * ((-z - 104) / 14));
             }
-            // スタート地点に最も近いBサイト高台の西・東両側にも階段を追加
-            if (x >= 74 && x < 88 && z >= -134 && z <= -125) {
-                height = Math.max(height,Math.min(3.2,Math.floor((x-74)/2)*0.45));
+            // Bサイト西側：x=74（地面）からx=88（高台）へ
+            if (x >= 74 && x <= 88 && z >= -134 && z <= -125) {
+                height = Math.max(height,3.2 * ((x - 74) / 14));
             }
-            if (x > 108 && x <= 122 && z >= -134 && z <= -125) {
-                height = Math.max(height,Math.min(3.2,Math.floor((122-x)/2)*0.45));
+            // Bサイト東側：x=122（地面）からx=108（高台）へ
+            if (x >= 108 && x <= 122 && z >= -134 && z <= -125) {
+                height = Math.max(height,3.2 * ((122 - x) / 14));
             }
-            // ミッド高架の東側階段：東から西へ7段で上る
+            // ミッド高架東側：x=118（地面）からx=104（高架）へ
             if (x >= 104 && x <= 118 && z >= -108 && z <= -80) {
-                height = Math.max(height,Math.min(3.2,Math.floor((118-x)/2)*0.46));
+                height = Math.max(height,3.2 * ((118 - x) / 14));
             }
             return height;
         }
@@ -1929,15 +1931,25 @@
         let joyPointerId = null;
 
         function updateJoystick(clientX, clientY) {
-            const r = joy.getBoundingClientRect();
-            const dx = clientX - (r.left + r.width / 2);
-            const dy = clientY - (r.top + r.height / 2);
-            const dist = Math.hypot(dx, dy);
-            const d = Math.min(dist, 50);
-            const a = dist > 0 ? Math.atan2(dy, dx) : 0;
-            knob.style.transform = `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`;
-            moveR = -(d / 50) * Math.cos(a);
-            moveF = -(d / 50) * Math.sin(a);
+            const rect = joy.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const maxDistance = Math.min(rect.width, rect.height) * 0.38;
+            const distance = Math.hypot(dx, dy);
+            if (distance > maxDistance) {
+                const scale = maxDistance / distance;
+                dx *= scale;
+                dy *= scale;
+            }
+            const normalizedX = dx / maxDistance;
+            const normalizedY = dy / maxDistance;
+            knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+            // スティックの右をプラス、上をプラスとして保持。向きの変換は移動処理側で行う
+            const deadZone = 0.12;
+            moveR = Math.abs(normalizedX) < deadZone ? 0 : normalizedX;
+            moveF = Math.abs(normalizedY) < deadZone ? 0 : -normalizedY;
         }
 
         joy.addEventListener('pointerdown', e => {
@@ -2820,15 +2832,19 @@
                 if (keys['d']) moveR += 1;
             }
 
-            const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-            fw.y = 0;
-            fw.normalize();
-            const rt = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), fw).negate();
+            // カメラの水平向き（yaw）から前・右ベクトルを直接計算する。
+            // カメラが東西南北どちらを向いても、スティック右は常に画面右になる。
+            const sinYaw = Math.sin(yaw);
+            const cosYaw = Math.cos(yaw);
+            const fwX = -sinYaw;
+            const fwZ = -cosYaw;
+            const rtX = cosYaw;
+            const rtZ = -sinYaw;
 
             const moveVec = new THREE.Vector3(
-                fw.x * moveF + rt.x * moveR,
+                fwX * moveF + rtX * moveR,
                 0,
-                fw.z * moveF + rt.z * moveR
+                fwZ * moveF + rtZ * moveR
             );
             // 斜め移動でも前後左右と同じ速度にする
             if (moveVec.lengthSq() > 1) moveVec.normalize();
