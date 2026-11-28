@@ -1344,7 +1344,7 @@
         const utilityPoleMat = new THREE.MeshStandardMaterial({color:0x70563b,roughness:0.92});
         const utilityMetalMat = new THREE.MeshStandardMaterial({color:0x454b52,metalness:0.55,roughness:0.65});
         const insulatorMat = new THREE.MeshStandardMaterial({color:0x9da9ad,roughness:0.45});
-        const wireMat = new THREE.LineBasicMaterial({color:0x252a30});
+        const wireMat = new THREE.MeshStandardMaterial({color:0x252a30,roughness:0.9});
         const utilityPoles = [];
         function addUtilityPole(x,z) {
             const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.23,6.4,10),utilityPoleMat);
@@ -2858,6 +2858,9 @@
                 playerPos.y = groundEyeHeight;
                 velocityY = 0;
                 isGrounded = true;
+            } else {
+                // 足元の地面が下がった場合も空中状態に切り替え、崖から自然に落下できるようにする
+                isGrounded = false;
             }
 
             if (isFiring && !isReloading) {
