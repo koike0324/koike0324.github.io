@@ -851,16 +851,6 @@
                 const reason = event.reason;
                 show('非同期エラー: ' + (reason && reason.message ? reason.message : String(reason)));
             });
-            document.addEventListener('click', event => {
-                const button = event.target.closest && event.target.closest('#start-screen button');
-                if (button) {
-                    if (!panel.isConnected) document.body.appendChild(panel);
-                    panel.style.display = 'block';
-                    panel.style.background = 'rgba(10,75,35,.92)';
-                    panel.textContent = '入力検査: ' + (button.textContent || button.id).trim() + ' にクリックが届きました';
-                    window.setTimeout(() => { if (panel.textContent.startsWith('入力検査:')) panel.style.display = 'none'; }, 2500);
-                }
-            }, true);
         })();
     </script>
 
@@ -1963,27 +1953,32 @@
         }
 
         joy.addEventListener('pointerdown', e => {
+            if (!gameStarted || isPaused || joyPointerId !== null) return;
             e.preventDefault();
-            if (joyPointerId !== null) return;
             joyPointerId = e.pointerId;
-            joy.setPointerCapture(e.pointerId);
+            try { joy.setPointerCapture(e.pointerId); } catch (_) {}
             updateJoystick(e.clientX, e.clientY);
         });
-        joy.addEventListener('pointermove', e => {
+        // Safari/iPadでスティック外に指が出ても追従できるよう、移動はwindow側で監視
+        window.addEventListener('pointermove', e => {
             if (e.pointerId !== joyPointerId) return;
             e.preventDefault();
             updateJoystick(e.clientX, e.clientY);
-        });
+        }, { passive: false });
         const releaseJoystick = e => {
-            if (e.pointerId !== joyPointerId) return;
+            if (joyPointerId === null || (e && e.pointerId !== undefined && e.pointerId !== joyPointerId)) return;
+            const releasedId = joyPointerId;
+            joyPointerId = null;
             moveF = 0;
             moveR = 0;
             knob.style.transform = 'translate(0,0)';
-            joyPointerId = null;
+            try { if (joy.hasPointerCapture(releasedId)) joy.releasePointerCapture(releasedId); } catch (_) {}
         };
-        joy.addEventListener('pointerup', releaseJoystick);
-        joy.addEventListener('pointercancel', releaseJoystick);
+        window.addEventListener('pointerup', releaseJoystick);
+        window.addEventListener('pointercancel', releaseJoystick);
         joy.addEventListener('lostpointercapture', releaseJoystick);
+        window.addEventListener('blur', () => releaseJoystick());
+        document.addEventListener('visibilitychange', () => { if (document.hidden) releaseJoystick(); });
 
         const ray = new THREE.Raycaster();
         const aimRay = new THREE.Raycaster();
