@@ -1378,6 +1378,15 @@
             mesh.userData.blocksShots = true;
             scene.add(mesh);
             colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:baseY,width:w,depth:d,height:h});
+
+            // 木製コンテナの上面だけを歩行可能な床として登録（登りスロープは設置しない）
+            if (mat === siteCrateMat) {
+                climbableCoverTops.push({
+                    minX:x-w/2, maxX:x+w/2,
+                    minZ:z-d/2, maxZ:z+d/2,
+                    height:baseY+h
+                });
+            }
         }
         for (const [x,z,w,h,d,mat] of tacticalCover) addCityCoverBox(x,z,w,h,d,mat);
         // 広場の射線を分断する追加コンテナ。左右に抜け道を残し、遮蔽物の間を移動できる配置
