@@ -62,6 +62,14 @@
         .mode-option { min-height:48px; padding:10px 8px; border:1px solid rgba(255,255,255,.25); border-radius:9px; background:rgba(255,255,255,.07); color:#eaf5fb; font-size:14px; font-weight:700; cursor:pointer; touch-action:manipulation; }
         .mode-option.selected { border-color:#45c7ff; background:rgba(25,145,205,.32); box-shadow:inset 0 0 0 1px #45c7ff,0 0 14px rgba(40,170,230,.18); }
         #mode-status { min-height:18px; margin:0 0 12px; color:#9edfff; font-size:12px; }
+        #role-title { margin:18px 0 10px; color:#c8dce9; font-size:13px; letter-spacing:1.5px; }
+        #role-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:0 auto 8px; }
+        .role-option { min-height:48px; padding:10px 8px; border:1px solid rgba(255,255,255,.25); border-radius:9px; background:rgba(255,255,255,.07); color:#eaf5fb; font-size:14px; font-weight:700; cursor:pointer; }
+        .role-option.selected { border-color:#45c7ff; background:rgba(25,145,205,.32); box-shadow:inset 0 0 0 1px #45c7ff; }
+        #role-skill-status { min-height:36px; margin:0 0 12px; color:#b9e8ff; font-size:12px; line-height:1.6; }
+        #role-skill-button { position:fixed; right:22px; bottom:350px; z-index:100000; display:none; padding:12px 16px; border:2px solid rgba(255,255,255,.7); border-radius:10px; background:rgba(20,80,125,.92); color:white; font-weight:800; pointer-events:auto; touch-action:manipulation; }
+        #role-skill-button:disabled { opacity:.55; }
+        #role-skill-notice { position:fixed; left:50%; top:18%; transform:translateX(-50%); z-index:100001; display:none; padding:9px 14px; border-radius:8px; background:rgba(0,0,0,.78); color:#fff; font-weight:800; pointer-events:none; text-align:center; }
         #spawn-title { margin: 18px 0 10px; color: #c8dce9; font-size: 13px; letter-spacing: 1.5px; }
         #control-title { margin: 18px 0 10px; color: #c8dce9; font-size: 13px; letter-spacing: 1.5px; }
         #control-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; margin: 0 auto 12px; }
@@ -742,6 +750,14 @@
                 <button class="mode-option" type="button" data-mode="training" aria-pressed="false">🎯 射撃訓練場</button>
             </div>
             <p id="mode-status" aria-live="polite">通常戦闘：マップ内でダミーと戦う</p>
+            <h2 id="role-title">AGENT ROLE</h2>
+            <div id="role-options" role="group" aria-label="キャラクターのロール">
+                <button class="role-option selected" type="button" data-role="duelist" aria-pressed="true">⚔️ デュエリスト</button>
+                <button class="role-option" type="button" data-role="initiator" aria-pressed="false">📡 イニシエーター</button>
+                <button class="role-option" type="button" data-role="sentinel" aria-pressed="false">🛡️ センチネル</button>
+                <button class="role-option" type="button" data-role="controller" aria-pressed="false">☁️ コントローラー</button>
+            </div>
+            <p id="role-skill-status" aria-live="polite">専用スキル：ラッシュ — 前方へ素早くダッシュする（Qキー／スキルボタン）</p>
             <h2 id="control-title">CONTROL TYPE</h2>
             <div id="control-options" role="group" aria-label="操作方法">
                 <button class="control-option selected" type="button" data-control="pc" aria-pressed="true">⌨️ PCで操作</button>
@@ -787,6 +803,8 @@
 
     <div id="you-died-overlay" role="alert" aria-live="assertive">YOU DIED</div>
 
+    <div id="role-skill-notice" aria-live="polite"></div>
+    <button id="role-skill-button" type="button">Q スキル</button>
     <div id="ui-layer">
         <div id="crosshair"></div>
         <div id="shotgun-reticle" aria-hidden="true"></div>
@@ -1768,6 +1786,9 @@
         updatePlayerHealthUI();
         let selectedControlMode = 'pc';
         let selectedGameMode = 'standard';
+        let selectedRole = 'duelist';
+        let roleSkillCooldown = 0;
+        let roleSkillBoost = 0;
         let trainingMode = false;
         let trainingShots = 0;
         let trainingHits = 0;
@@ -1877,6 +1898,10 @@
             if (e.key.toLowerCase() === 'e') {
                 e.preventDefault();
                 swapWeapon();
+            }
+            if (e.key.toLowerCase() === 'q' && !e.repeat) {
+                e.preventDefault();
+                activateRoleSkill();
             }
             if (e.key.toLowerCase() === 'f') {
                 e.preventDefault();
@@ -2699,6 +2724,7 @@
             isPaused = false;
             pauseOverlay.style.display = 'none';
             document.getElementById('start-screen').style.display = 'flex';
+            document.getElementById('role-skill-button').style.display = 'none';
             document.getElementById('pause-open-button').style.display = 'none';
             document.getElementById('you-died-overlay').style.display = 'none';
             if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
@@ -2751,6 +2777,88 @@
                     : '選択中：画面で操作（画面上のボタン）';
             });
         });
+        const roleDefinitions = {
+            duelist: { name:'デュエリスト', skill:'ラッシュ', description:'前方へ素早くダッシュする', cooldown:12 },
+            initiator: { name:'イニシエーター', skill:'索敵パルス', description:'近くの敵ダミーの位置と数をスキャンする', cooldown:18 },
+            sentinel: { name:'センチネル', skill:'応急処置', description:'HPを最大35回復する', cooldown:22 },
+            controller: { name:'コントローラー', skill:'スモーク', description:'前方に煙幕を4秒間展開する', cooldown:20 }
+        };
+        const roleButtons = [...document.querySelectorAll('.role-option')];
+        const roleSkillStatus = document.getElementById('role-skill-status');
+        const roleSkillButton = document.getElementById('role-skill-button');
+        const roleSkillNotice = document.getElementById('role-skill-notice');
+        function updateRoleSkillUI() {
+            const def = roleDefinitions[selectedRole];
+            roleSkillStatus.textContent = '専用スキル：' + def.skill + ' — ' + def.description + '（Qキー／スキルボタン）';
+            roleSkillButton.textContent = roleSkillCooldown > 0 ? def.skill + '（' + Math.ceil(roleSkillCooldown) + '秒）' : 'Q ' + def.skill;
+            roleSkillButton.disabled = roleSkillCooldown > 0;
+        }
+        roleButtons.forEach(button => button.addEventListener('click', () => {
+            if (gameStarted) return;
+            selectedRole = button.dataset.role;
+            roleButtons.forEach(option => {
+                const chosen = option === button;
+                option.classList.toggle('selected', chosen);
+                option.setAttribute('aria-pressed', String(chosen));
+            });
+            updateRoleSkillUI();
+        }));
+        function showRoleSkillNotice(message) {
+            roleSkillNotice.textContent = message;
+            roleSkillNotice.style.display = 'block';
+            clearTimeout(roleSkillNotice._hideTimer);
+            roleSkillNotice._hideTimer = setTimeout(() => { roleSkillNotice.style.display = 'none'; }, 2200);
+        }
+        function activateRoleSkill() {
+            if (!gameStarted || isPaused || playerDeathPending || roleSkillCooldown > 0) return;
+            const def = roleDefinitions[selectedRole];
+            if (selectedRole === 'duelist') {
+                const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+                const nx = playerPos.x + forward.x * 5;
+                const nz = playerPos.z + forward.z * 5;
+                if (!checkCollision(nx, nz, PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + .2)) {
+                    playerPos.x = Math.max(WORLD_BOUNDS.minX + PLAYER_RADIUS, Math.min(nx, WORLD_BOUNDS.maxX - PLAYER_RADIUS));
+                    playerPos.z = Math.max(WORLD_BOUNDS.minZ + PLAYER_RADIUS, Math.min(nz, WORLD_BOUNDS.maxZ - PLAYER_RADIUS));
+                    showRoleSkillNotice('ラッシュ！');
+                } else {
+                    showRoleSkillNotice('前方に障害物があるよ');
+                    return;
+                }
+            } else if (selectedRole === 'initiator') {
+                const nearby = dummies.filter(d => d.isAlive && Math.hypot(d.group.position.x-playerPos.x,d.group.position.z-playerPos.z) <= 45);
+                nearby.forEach(d => {
+                    d.group.traverse(obj => {
+                        if (obj.isMesh && obj.material && obj.material.emissive) {
+                            obj.material.emissive.setHex(0x22ddff);
+                            obj.material.emissiveIntensity = 1.1;
+                            setTimeout(() => {
+                                if (obj.material && obj.material.emissive) { obj.material.emissive.setHex(0x000000); obj.material.emissiveIntensity = 0; }
+                            }, 3000);
+                        }
+                    });
+                });
+                showRoleSkillNotice('索敵パルス：近くの敵 ' + nearby.length + '体');
+            } else if (selectedRole === 'sentinel') {
+                const before = playerHP;
+                playerHP = Math.min(MAX_PLAYER_HP, playerHP + 35);
+                updatePlayerHealthUI();
+                if (playerHP === before) { showRoleSkillNotice('HPは満タンだよ'); return; }
+                showRoleSkillNotice('応急処置：HP +' + (playerHP-before));
+            } else if (selectedRole === 'controller') {
+                const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+                const pos = playerPos.clone().add(forward.multiplyScalar(8));
+                const smoke = new THREE.Mesh(new THREE.SphereGeometry(4.2, 18, 14), new THREE.MeshBasicMaterial({color:0x53627d,transparent:true,opacity:.68,depthWrite:false}));
+                smoke.position.set(pos.x, Math.max(2.5,getGroundHeightAt(pos.x,pos.z)+2.5), pos.z);
+                scene.add(smoke);
+                setTimeout(() => { scene.remove(smoke); smoke.geometry.dispose(); smoke.material.dispose(); }, 4000);
+                showRoleSkillNotice('スモーク展開！');
+            }
+            roleSkillCooldown = def.cooldown;
+            updateRoleSkillUI();
+        }
+        roleSkillButton.addEventListener('click', activateRoleSkill);
+        updateRoleSkillUI();
+
         const modeOptionButtons = [...document.querySelectorAll('.mode-option')];
         const modeStatus = document.getElementById('mode-status');
         modeOptionButtons.forEach(button => {
@@ -2802,6 +2910,9 @@
                 targets.forEach(target => { const pos = findOpenPosition(1); target.position.set(pos.x,2+Math.random()*4,pos.z); target.scale.set(1,1,1); });
             }
             gameStarted = true;
+            roleSkillCooldown = 0;
+            updateRoleSkillUI();
+            roleSkillButton.style.display = 'block';
             pauseOpenButton.style.display = 'block';
             document.getElementById('start-screen').style.display = 'none';
             if (selectedControlMode === 'pc' && document.body.requestPointerLock) {
@@ -2836,6 +2947,10 @@
                 avatar.rotation.y += yawDiff * remoteLerp;
             }
             updateAutoAim(delta);
+            if (roleSkillCooldown > 0) {
+                roleSkillCooldown = Math.max(0, roleSkillCooldown - delta);
+                updateRoleSkillUI();
+            }
             if (trainingMode) {
                 const t = clock.elapsedTime;
                 for (const target of trainingTargetBases) {
