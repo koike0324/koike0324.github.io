@@ -2736,7 +2736,8 @@
         function getCpuSpawnPosition(usedPositions) {
             for (let attempt = 0; attempt < 120; attempt++) {
                 const p = findOpenPosition(2.2);
-                if (Math.hypot(p.x-playerPos.x,p.z-playerPos.z) < 12) continue;
+                const playerDistance = Math.hypot(p.x-playerPos.x,p.z-playerPos.z);
+                if (playerDistance < 12 || playerDistance > 42) continue;
                 if (usedPositions.some(q => Math.hypot(p.x-q.x,p.z-q.z) < 7)) continue;
                 return p;
             }
@@ -2815,6 +2816,7 @@
                 if(overtimeWinStreak>=2) matchOver=true;
             } else if(attackScore>=7||defenseScore>=7) matchOver=true;
             updateRoundHud();
+            roundBanner.style.display='block';
             if(matchOver) {
                 roundBanner.textContent=(winner===playerTeam?'MATCH VICTORY！':'MATCH DEFEAT')+'\n'+attackScore+' - '+defenseScore;
                 setTimeout(()=>{
@@ -2828,7 +2830,6 @@
                 },3600);
                 return;
             }
-            roundBanner.style.display='block';
             setTimeout(()=>{
                 if(!roundModeActive||matchOver) return;
                 roundBanner.style.display='none';
@@ -2855,6 +2856,10 @@
             clearInputState();
             gameStarted = false;
             isPaused = false;
+            roundModeActive = false;
+            roundTransition = false;
+            roundHud.style.display = 'none';
+            roundBanner.style.display = 'none';
             pauseOverlay.style.display = 'none';
             document.getElementById('start-screen').style.display = 'flex';
             document.getElementById('role-skill-button').style.display = 'none';
@@ -2876,6 +2881,12 @@
             pauseOverlay.style.display = 'none';
             deathOverlay.style.display = 'flex';
             if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+            if (roundModeActive) {
+                handlePlayerRoundDeath();
+                resetButton.disabled = false;
+                resetButton.textContent = 'リセット（死亡して復帰）';
+                return;
+            }
             setTimeout(() => {
                 respawnPlayer(true);
                 deathOverlay.style.display = 'none';
