@@ -2873,9 +2873,9 @@
                                 obj.material.emissiveIntensity = 0;
                             }
                         });
-                    }, 4000);
+                    }, 10000);
                 });
-                showRoleSkillNotice('索敵パルス：近くの敵 ' + nearby.length + '体（4秒間表示）');
+                showRoleSkillNotice('索敵パルス：近くの敵 ' + nearby.length + '体（10秒間表示）');
             } else if (selectedRole === 'sentinel') {
                 const before = playerHP;
                 playerHP = Math.min(MAX_PLAYER_HP, playerHP + 35);
