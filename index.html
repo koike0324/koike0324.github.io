@@ -2831,7 +2831,7 @@
                     return;
                 }
                 dashDirection.copy(forward);
-                dashTimeRemaining = 0.28;
+                dashTimeRemaining = 0.36;
                 velocityY = Math.max(velocityY, 0.27);
                 isGrounded = false;
                 showRoleSkillNotice('ラッシュ！');
@@ -3012,7 +3012,7 @@
             // ダッシュ中は前方への推進力を加え、通常の衝突判定を通して移動させる
             if (dashTimeRemaining > 0) {
                 const dashFrame = Math.min(delta, dashTimeRemaining);
-                moveVec.addScaledVector(dashDirection, 0.34 * dashFrame * 60);
+                moveVec.addScaledVector(dashDirection, 0.40 * dashFrame * 60);
                 dashTimeRemaining = Math.max(0, dashTimeRemaining - delta);
             }
 
