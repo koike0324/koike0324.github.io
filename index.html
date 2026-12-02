@@ -1509,8 +1509,9 @@
         // エリア中央を基準に、障害物に重ならない最も近い地点を探す
         function findAreaCenterSpawn(area, margin = 1.2) {
             const b = AREA_BOUNDS[area];
-            const centerX = b.centerX;
-            const centerZ = b.centerZ;
+            // CPUダミーは中央の高架・建物群を避け、都会エリア西端の平地を基準に出現
+            const centerX = area === 'city' ? 31 : b.centerX;
+            const centerZ = area === 'city' ? -92 : b.centerZ;
             const isSafeGround = (x, z) => {
                 if (x < b.minX + margin || x > b.maxX - margin || z < b.minZ + margin || z > b.maxZ - margin) return false;
                 const groundY = getGroundHeightAt(x, z);
