@@ -2829,17 +2829,32 @@
                 const nearby = dummies.filter(d => d.isAlive && Math.hypot(d.group.position.x-playerPos.x,d.group.position.z-playerPos.z) <= 45);
                 nearby.forEach(d => {
                     // 壁の向こうからでも位置が分かる索敵マーカーを4秒間表示
-                    const markerMaterial = new THREE.SpriteMaterial({
-                        color: 0x22ddff,
+                    const markerGroup = new THREE.Group();
+                    markerGroup.position.set(0, 3.5, 0);
+                    markerGroup.renderOrder = 999;
+                    const markerMaterial = new THREE.MeshBasicMaterial({
+                        color: 0x00eaff,
                         depthTest: false,
                         depthWrite: false,
-                        transparent: true
+                        transparent: false,
+                        fog: false
                     });
-                    const marker = new THREE.Sprite(markerMaterial);
-                    marker.position.set(0, 3.2, 0);
-                    marker.scale.set(1.25, 1.25, 1);
-                    marker.renderOrder = 999;
-                    d.group.add(marker);
+                    const markerCore = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 10), markerMaterial);
+                    markerCore.renderOrder = 999;
+                    markerGroup.add(markerCore);
+                    const markerBeamMaterial = new THREE.MeshBasicMaterial({
+                        color: 0x00eaff,
+                        depthTest: false,
+                        depthWrite: false,
+                        transparent: true,
+                        opacity: 0.9,
+                        fog: false
+                    });
+                    const markerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.2, 8), markerBeamMaterial);
+                    markerBeam.position.y = -2.0;
+                    markerBeam.renderOrder = 999;
+                    markerGroup.add(markerBeam);
+                    d.group.add(markerGroup);
                     d.group.traverse(obj => {
                         if (obj.isMesh && obj.material && obj.material.emissive) {
                             obj.material.emissive.setHex(0x22ddff);
@@ -2847,8 +2862,11 @@
                         }
                     });
                     setTimeout(() => {
-                        if (marker.parent) marker.parent.remove(marker);
-                        marker.material.dispose();
+                        if (markerGroup.parent) markerGroup.parent.remove(markerGroup);
+                        markerMaterial.dispose();
+                        markerBeamMaterial.dispose();
+                        markerCore.geometry.dispose();
+                        markerBeam.geometry.dispose();
                         d.group.traverse(obj => {
                             if (obj.isMesh && obj.material && obj.material.emissive) {
                                 obj.material.emissive.setHex(0x000000);
