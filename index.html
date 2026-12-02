@@ -1846,16 +1846,6 @@
                 minimapCtx.fillRect(px, py, pw, ph);
             }
 
-            minimapCtx.fillStyle = '#ff9999';
-            for(const dummy of dummies) {
-                if(!dummy.isAlive) continue;
-                const px = mapX(dummy.group.position.x);
-                const py = mapY(dummy.group.position.z);
-                minimapCtx.beginPath();
-                minimapCtx.arc(px, py, 3, 0, Math.PI * 2);
-                minimapCtx.fill();
-            }
-
             // プレイヤーを進行方向が分かるブーメラン型で表示
             const playerPx = mapX(playerPos.x);
             const playerPy = mapY(playerPos.z);
