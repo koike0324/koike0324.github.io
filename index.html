@@ -200,6 +200,8 @@
 
         #ammo-display { position: absolute; top: 20px; left: 20px; font-size: 28px; font-weight: bold; color: #000; text-shadow: 1px 1px 2px rgba(255,255,255,0.8); }
         #training-stats { display:none; position:absolute; top:170px; left:20px; z-index:25; padding:8px 11px; border:1px solid rgba(255,255,255,.7); border-radius:8px; background:rgba(4,15,25,.82); color:#fff; font-size:13px; font-weight:800; line-height:1.6; text-shadow:0 1px 2px #000; pointer-events:none; }
+        #round-hud { display:none; position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:80; padding:9px 16px; border:1px solid rgba(255,255,255,.55); border-radius:10px; background:rgba(5,12,24,.88); color:#fff; font-size:14px; font-weight:900; text-align:center; white-space:nowrap; pointer-events:none; text-shadow:0 1px 3px #000; }
+        #round-banner { display:none; position:fixed; left:50%; top:34%; transform:translate(-50%,-50%); z-index:1100; width:min(90vw,460px); padding:18px 22px; border:1px solid rgba(255,255,255,.6); border-radius:14px; background:rgba(5,12,24,.94); color:#fff; font-size:clamp(20px,4vw,30px); font-weight:1000; text-align:center; line-height:1.5; pointer-events:none; text-shadow:0 2px 8px #000; }
         body.training-mode #training-stats { display:block; }
         body.training-mode #dummy-retaliation-toggle { opacity:.55; pointer-events:none; }
         #weapon-display { position: absolute; top: 60px; left: 20px; font-size: 16px; font-weight: bold; color: #000; text-shadow: 1px 1px 2px rgba(255,255,255,0.8); }
@@ -794,7 +796,6 @@
         <div id="pause-panel">
             <h2 id="pause-title">PAUSED</h2>
             <p id="pause-message" aria-live="polite"></p>
-            <button id="dummy-retaliation-toggle" type="button" aria-pressed="true">ダミーの反撃：ON</button>
             <button id="pause-resume" type="button">ゲームに戻る</button>
             <button id="pause-reset" type="button">リセット（死亡して復帰）</button>
             <button id="pause-to-title" type="button">スタート画面に戻る</button>
@@ -844,6 +845,8 @@
     </div>
 
     <div id="training-stats" aria-live="polite">命中率：0%<br>命中：0 / 0</div>
+    <div id="round-hud" aria-live="polite"></div>
+    <div id="round-banner" aria-live="assertive"></div>
     <div id="health-hud" role="status" aria-label="プレイヤー体力">
             <div id="health-label-row"><span>HP</span><span id="health-value">100 / 100</span></div>
             <div id="health-bar-bg"><div id="health-bar-fill"></div></div>
@@ -2193,6 +2196,7 @@
             const dummyMeshes = [];
             for (const dummy of dummies) {
                 if (!dummy.isAlive || trainingMode) continue;
+                if (roundModeActive && dummy.team === playerTeam) continue;
                 for (const mesh of [dummy.body, dummy.head, dummy.leftArm, dummy.rightArm, dummy.leftLeg, dummy.rightLeg]) {
                     dummyMeshes.push(mesh);
                 }
@@ -2270,6 +2274,7 @@
 
                 const dummy = dummies.find(item =>
                     item.isAlive &&
+                    (!roundModeActive || item.team !== playerTeam) &&
                     [item.body, item.head, item.leftArm, item.rightArm, item.leftLeg, item.rightLeg].includes(hit.object)
                 );
                 if (!dummy) continue;
@@ -2303,7 +2308,7 @@
                 showDamageIndicator(totalDamage, window.innerWidth / 2, window.innerHeight / 2 - 50);
                 if (dummy.health <= 0 && dummy.isAlive) {
                     dummy.isAlive = false;
-                    dummy.respawnTimer = 3.0;
+                    dummy.respawnTimer = roundModeActive ? Infinity : 3.0;
                     dummy.group.visible = false;
                 }
             }
@@ -2428,13 +2433,13 @@
         }
 
         // ダミーとプレイヤーの間に壁・建物などの障害物があるか確認
-        function hasDummyLineOfSight(dummy) {
+        function hasDummyLineOfSight(dummy, targetDummy = null) {
             const startX = dummy.group.position.x;
             const startZ = dummy.group.position.z;
-            const endX = playerPos.x;
-            const endZ = playerPos.z;
+            const endX = targetDummy ? targetDummy.group.position.x : playerPos.x;
+            const endZ = targetDummy ? targetDummy.group.position.z : playerPos.z;
             const startY = 1.5;
-            const endY = playerPos.y;
+            const endY = targetDummy ? targetDummy.group.position.y + 1.5 : playerPos.y;
             const distance = Math.hypot(endX - startX, endZ - startZ);
             const steps = Math.max(2, Math.ceil(distance / 0.35));
             for (let step = 1; step < steps; step++) {
@@ -2455,6 +2460,7 @@
             if (trainingMode) return;
             for (const dummy of dummies) {
                 if (!dummy.isAlive) {
+                    if (roundModeActive) continue;
                     dummy.respawnTimer = Math.max(0, dummy.respawnTimer - delta);
                     if (dummy.respawnTimer <= 0) {
                         // 倒された場所ではなく、各エリアの安全な中央付近に3秒後復帰
@@ -2472,36 +2478,49 @@
                     continue;
                 }
 
-                const dx = playerPos.x - dummy.group.position.x;
-                const dz = playerPos.z - dummy.group.position.z;
+                let targetDummy = null;
+                let targetIsPlayer = false;
+                if (roundModeActive) {
+                    if (dummy.team !== playerTeam && playerRoundAlive) targetIsPlayer = true;
+                    else {
+                        targetDummy = dummies.filter(other => other !== dummy && other.isAlive && other.team !== dummy.team)
+                            .sort((a,b) =>
+                                Math.hypot(a.group.position.x-dummy.group.position.x,a.group.position.z-dummy.group.position.z) -
+                                Math.hypot(b.group.position.x-dummy.group.position.x,b.group.position.z-dummy.group.position.z)
+                            )[0] || null;
+                    }
+                } else targetIsPlayer = !playerDeathPending;
+                const targetX = targetDummy ? targetDummy.group.position.x : playerPos.x;
+                const targetZ = targetDummy ? targetDummy.group.position.z : playerPos.z;
+                const dx = targetX - dummy.group.position.x;
+                const dz = targetZ - dummy.group.position.z;
                 const distanceToPlayer = Math.hypot(dx, dz);
-                const chasing = dummyRetaliationEnabled && !playerDeathPending && distanceToPlayer < 36;
+                const chasing = Boolean(targetIsPlayer || targetDummy) && distanceToPlayer < 36;
                 const aimingAtPlayer = chasing && distanceToPlayer <= 18;
 
-                // 近づくとプレイヤーを追いかけ、一定距離まで来ると反撃の構えを取る
+                // 3対3ではCPU同士も敵チームを狙い、倒されたCPUは次ラウンドまで復帰しない
                 if (chasing) {
                     dummy.group.rotation.y = Math.atan2(dx, dz);
                     if (aimingAtPlayer) {
                         dummy.attackTimer -= delta;
                         if (dummy.attackTimer <= 0) {
-                            // 毎秒攻撃するが、命中率は60%にして必ず当たるわけではない
-                            // 壁や建物に遮られている場合はダメージを与えない
-                            if (hasDummyLineOfSight(dummy) && Math.random() < 0.6) {
-                                playerHP = Math.max(0, playerHP - 13);
-                                updatePlayerHealthUI();
+                            if (hasDummyLineOfSight(dummy, targetDummy) && Math.random() < 0.6) {
+                                if (targetIsPlayer) {
+                                    playerHP = Math.max(0, playerHP - 13);
+                                    updatePlayerHealthUI();
+                                    if (playerHP <= 0 && !playerDeathPending) handlePlayerRoundDeath();
+                                } else if (targetDummy && targetDummy.isAlive) {
+                                    targetDummy.health = Math.max(0, targetDummy.health - 13);
+                                    targetDummy.hitFlashTimer = targetDummy.hitFlashDuration;
+                                    if (targetDummy.health <= 0) {
+                                        targetDummy.isAlive = false;
+                                        targetDummy.respawnTimer = Infinity;
+                                        targetDummy.group.visible = false;
+                                    }
+                                }
                             }
                             dummy.attackTimer = 1.0;
                             dummy.shootPoseTimer = 0.28;
-                            if (playerHP <= 0 && !playerDeathPending) {
-                                playerDeathPending = true;
-                                clearInputState();
-                                const deathOverlay = document.getElementById('you-died-overlay');
-                                deathOverlay.style.display = 'flex';
-                                setTimeout(() => {
-                                    respawnPlayer(false);
-                                    deathOverlay.style.display = 'none';
-                                }, 1400);
-                            }
                         }
                     }
                 }
@@ -2603,6 +2622,7 @@
                 // 敵の向きに関係なく、体力バーをプレイヤー側へ向ける
                 dummy.healthBar.quaternion.copy(camera.quaternion);
             }
+            if (roundModeActive) checkRoundEnd();
         }
 
         // WebRTCで受信した他プレイヤーを3D空間へ表示するための橋渡し
@@ -2692,18 +2712,132 @@
         let isPaused = false;
         let dummyRetaliationEnabled = true;
         let playerDeathPending = false;
+        let roundModeActive = false;
+        let playerTeam = 'attackers';
+        let playerRoundAlive = true;
+        let roundNumber = 1;
+        let attackScore = 0;
+        let defenseScore = 0;
+        let overtimeActive = false;
+        let overtimeLastWinner = null;
+        let overtimeWinStreak = 0;
+        let roundTransition = false;
+        let matchOver = false;
+        const roundHud = document.getElementById('round-hud');
+        const roundBanner = document.getElementById('round-banner');
         const pauseOverlay = document.getElementById('pause-overlay');
-        const dummyRetaliationButton = document.getElementById('dummy-retaliation-toggle');
-        function updateDummyRetaliationButton() {
-            dummyRetaliationButton.textContent = 'ダミーの反撃：' + (dummyRetaliationEnabled ? 'ON' : 'OFF');
-            dummyRetaliationButton.setAttribute('aria-pressed', String(dummyRetaliationEnabled));
-            dummyRetaliationButton.style.background = dummyRetaliationEnabled ? '#245b83' : '#555';
+
+        function oppositeTeam(team) { return team === 'attackers' ? 'defenders' : 'attackers'; }
+        function updateRoundHud() {
+            const sideName = playerTeam === 'attackers' ? '攻撃側' : '防衛側';
+            roundHud.textContent = 'ROUND ' + roundNumber + (overtimeActive ? '（延長）' : '') +
+                '　攻撃 ' + attackScore + ' - ' + defenseScore + ' 防衛　｜　あなた：' + sideName;
         }
-        dummyRetaliationButton.addEventListener('click', () => {
-            dummyRetaliationEnabled = !dummyRetaliationEnabled;
-            updateDummyRetaliationButton();
-        });
-        updateDummyRetaliationButton();
+        function getCpuSpawnPosition(usedPositions) {
+            for (let attempt = 0; attempt < 120; attempt++) {
+                const p = findOpenPosition(2.2);
+                if (Math.hypot(p.x-playerPos.x,p.z-playerPos.z) < 12) continue;
+                if (usedPositions.some(q => Math.hypot(p.x-q.x,p.z-q.z) < 7)) continue;
+                return p;
+            }
+            return findAreaCenterSpawn('city',2);
+        }
+        function assignRoundTeams() {
+            for (let i=0;i<dummies.length;i++) {
+                const team = i < 2 ? playerTeam : oppositeTeam(playerTeam);
+                const dummy=dummies[i];
+                dummy.team=team;
+                dummy.originalBodyColor=team===playerTeam?0x2589ff:0xff514d;
+                dummy.body.material.color.setHex(dummy.originalBodyColor);
+                dummy.body.material.emissive.setHex(0x000000);
+                dummy.body.material.emissiveIntensity=0;
+            }
+        }
+        function resetRoundActors() {
+            playerRoundAlive=true;
+            playerDeathPending=false;
+            playerHP=MAX_PLAYER_HP;
+            respawnPlayer();
+            document.getElementById('you-died-overlay').style.display='none';
+            const used=[];
+            for(const dummy of dummies) {
+                const p=getCpuSpawnPosition(used); used.push(p);
+                dummy.group.position.set(p.x,getGroundHeightAt(p.x,p.z),p.z);
+                dummy.group.visible=true; dummy.group.scale.set(1,1,1);
+                dummy.isAlive=true; dummy.health=dummy.maxHealth; dummy.respawnTimer=0;
+                dummy.hitFlashTimer=0; dummy.renderedHealth=-1;
+                dummy.attackTimer=1.1+Math.random()*1.2; dummy.attackPose=0; dummy.shootPoseTimer=0;
+                dummy.group.rotation.set(0,Math.random()*Math.PI*2,0);
+            }
+            for(const id of selectedWeapons) ammoByWeapon[id]=weapons[id].maxAmmo;
+            ammo=ammoByWeapon[currentWeapon]??weapons[currentWeapon].maxAmmo;
+            isReloading=false; isFiring=false; reloadUI.style.display='none';
+            document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
+            roleSkillCooldown=0; updateRoleSkillUI(); updatePlayerHealthUI();
+            assignRoundTeams();
+            roundTransition=false; updateRoundHud();
+        }
+        function startRoundMatch() {
+            roundModeActive=true; playerTeam='attackers'; roundNumber=1;
+            attackScore=0; defenseScore=0; overtimeActive=false;
+            overtimeLastWinner=null; overtimeWinStreak=0; matchOver=false;
+            roundBanner.style.display='none';
+            while(dummies.length<5) {
+                const p=findOpenPosition(2.2);
+                const cpu=createDummy(p.x,p.z);
+                cpu.area='city'; cpu.spawnCenter=p;
+                dummies.push(cpu);
+            }
+            assignRoundTeams();
+            roundHud.style.display='block';
+            resetRoundActors();
+        }
+        function handlePlayerRoundDeath() {
+            if(!roundModeActive||!playerRoundAlive) return;
+            playerRoundAlive=false; playerDeathPending=true; playerHP=0;
+            updatePlayerHealthUI(); clearInputState();
+            document.getElementById('you-died-overlay').style.display='flex';
+        }
+        function checkRoundEnd() {
+            if(!roundModeActive||roundTransition||matchOver) return;
+            const friendlyAlive=(playerRoundAlive?1:0)+dummies.filter(d=>d.isAlive&&d.team===playerTeam).length;
+            const enemyAlive=dummies.filter(d=>d.isAlive&&d.team!==playerTeam).length;
+            if(friendlyAlive>0&&enemyAlive>0) return;
+            const winner=friendlyAlive>0?playerTeam:oppositeTeam(playerTeam);
+            if(winner==='attackers') attackScore++; else defenseScore++;
+            roundTransition=true; clearInputState();
+            roundBanner.textContent=winner===playerTeam?'ROUND WIN！':'ROUND LOST';
+            if(!overtimeActive&&attackScore===6&&defenseScore===6) {
+                overtimeActive=true; overtimeLastWinner=null; overtimeWinStreak=0;
+            } else if(overtimeActive) {
+                if(overtimeLastWinner===winner) overtimeWinStreak++;
+                else {overtimeLastWinner=winner;overtimeWinStreak=1;}
+                if(overtimeWinStreak>=2) matchOver=true;
+            } else if(attackScore>=7||defenseScore>=7) matchOver=true;
+            updateRoundHud();
+            if(matchOver) {
+                roundBanner.textContent=(winner===playerTeam?'MATCH VICTORY！':'MATCH DEFEAT')+'\n'+attackScore+' - '+defenseScore;
+                setTimeout(()=>{
+                    if(!roundModeActive) return;
+                    gameStarted=false; roundModeActive=false; roundTransition=false; isPaused=false;
+                    pauseOverlay.style.display='none'; roundHud.style.display='none'; roundBanner.style.display='none';
+                    document.getElementById('role-skill-button').style.display='none';
+                    pauseOpenButton.style.display='none';
+                    document.getElementById('start-screen').style.display='flex';
+                    if(document.pointerLockElement&&document.exitPointerLock) document.exitPointerLock();
+                },3600);
+                return;
+            }
+            roundBanner.style.display='block';
+            setTimeout(()=>{
+                if(!roundModeActive||matchOver) return;
+                roundBanner.style.display='none';
+                if(overtimeActive||roundNumber===6) playerTeam=oppositeTeam(playerTeam);
+                roundNumber++;
+                resetRoundActors();
+            },2400);
+        }
+
         function setPaused(value) {
             if (!gameStarted) return;
             isPaused = Boolean(value);
@@ -2942,6 +3076,8 @@
             applyControlMode();
             respawnPlayer(true);
             dummies.forEach(dummy => { dummy.group.visible = !trainingMode; });
+            if (!trainingMode) startRoundMatch();
+            else { roundModeActive=false; roundHud.style.display='none'; roundBanner.style.display='none'; }
             trainingTargetBases.length = 0;
             if (trainingMode) {
                 const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -2972,7 +3108,7 @@
         let minimapUpdateTimer = 0;
         function animate() {
             requestAnimationFrame(animate);
-            if (!gameStarted || isPaused) {
+            if (!gameStarted || isPaused || roundTransition) {
                 camera.position.copy(playerPos);
                 camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
                 renderer.render(scene, camera);
