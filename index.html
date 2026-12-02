@@ -2828,17 +2828,36 @@
             } else if (selectedRole === 'initiator') {
                 const nearby = dummies.filter(d => d.isAlive && Math.hypot(d.group.position.x-playerPos.x,d.group.position.z-playerPos.z) <= 45);
                 nearby.forEach(d => {
+                    // 壁の向こうからでも位置が分かる索敵マーカーを4秒間表示
+                    const markerMaterial = new THREE.SpriteMaterial({
+                        color: 0x22ddff,
+                        depthTest: false,
+                        depthWrite: false,
+                        transparent: true
+                    });
+                    const marker = new THREE.Sprite(markerMaterial);
+                    marker.position.set(0, 3.2, 0);
+                    marker.scale.set(1.25, 1.25, 1);
+                    marker.renderOrder = 999;
+                    d.group.add(marker);
                     d.group.traverse(obj => {
                         if (obj.isMesh && obj.material && obj.material.emissive) {
                             obj.material.emissive.setHex(0x22ddff);
                             obj.material.emissiveIntensity = 1.1;
-                            setTimeout(() => {
-                                if (obj.material && obj.material.emissive) { obj.material.emissive.setHex(0x000000); obj.material.emissiveIntensity = 0; }
-                            }, 3000);
                         }
                     });
+                    setTimeout(() => {
+                        if (marker.parent) marker.parent.remove(marker);
+                        marker.material.dispose();
+                        d.group.traverse(obj => {
+                            if (obj.isMesh && obj.material && obj.material.emissive) {
+                                obj.material.emissive.setHex(0x000000);
+                                obj.material.emissiveIntensity = 0;
+                            }
+                        });
+                    }, 4000);
                 });
-                showRoleSkillNotice('索敵パルス：近くの敵 ' + nearby.length + '体');
+                showRoleSkillNotice('索敵パルス：近くの敵 ' + nearby.length + '体（4秒間表示）');
             } else if (selectedRole === 'sentinel') {
                 const before = playerHP;
                 playerHP = Math.min(MAX_PLAYER_HP, playerHP + 35);
