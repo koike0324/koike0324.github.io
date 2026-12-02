@@ -2853,7 +2853,7 @@
             } else if (selectedRole === 'controller') {
                 const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
                 const pos = playerPos.clone().add(forward.multiplyScalar(8));
-                const smoke = new THREE.Mesh(new THREE.SphereGeometry(4.2, 18, 14), new THREE.MeshBasicMaterial({color:0x53627d,transparent:true,opacity:.68,depthWrite:false}));
+                const smoke = new THREE.Mesh(new THREE.SphereGeometry(4.2, 18, 14), new THREE.MeshBasicMaterial({color:0x303744,transparent:true,opacity:.9,depthWrite:false}));
                 smoke.position.set(pos.x, Math.max(2.5,getGroundHeightAt(pos.x,pos.z)+2.5), pos.z);
                 scene.add(smoke);
                 setTimeout(() => { scene.remove(smoke); smoke.geometry.dispose(); smoke.material.dispose(); }, 4000);
