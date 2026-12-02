@@ -1517,7 +1517,12 @@
                     for (const dz of (radius === 0 ? [0] : [-radius, radius])) {
                         const x = centerX + dx, z = centerZ + dz;
                         if (x < b.minX + margin || x > b.maxX - margin || z < b.minZ + margin || z > b.maxZ - margin) continue;
-                        if (!checkCollision(x, z, margin)) return { x, z };
+                        // 高架・丘・遮蔽物の上面ではなく、通常の地面に出現させる
+                        // 高さのある足場の内部や地形メッシュとの重なりを避ける
+                        const groundY = getGroundHeightAt(x, z);
+                        if (groundY <= 0.08 && !checkCollision(x, z, margin, groundY, groundY + 2.35)) {
+                            return { x, z };
+                        }
                     }
                 }
                 for (let dz = -radius + 2; dz <= radius - 2; dz += 2) {
