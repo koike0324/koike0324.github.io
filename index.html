@@ -751,7 +751,7 @@
                 <button class="mode-option selected" type="button" data-mode="standard" aria-pressed="true">⚔️ 通常戦闘</button>
                 <button class="mode-option" type="button" data-mode="training" aria-pressed="false">🎯 射撃訓練場</button>
             </div>
-            <p id="mode-status" aria-live="polite">通常戦闘：マップ内でダミーと戦う</p>
+            <p id="mode-status" aria-live="polite">通常戦闘：3対3・先取7ラウンド</p>
             <h2 id="role-title">AGENT ROLE</h2>
             <div id="role-options" role="group" aria-label="キャラクターのロール">
                 <button class="role-option selected" type="button" data-role="duelist" aria-pressed="true">⚔️ デュエリスト</button>
@@ -2179,7 +2179,7 @@
         }
 
         function shoot() {
-            if (isPaused) return;
+            if (isPaused || roundTransition || (roundModeActive && !playerRoundAlive)) return;
             const weapon = weapons[currentWeapon];
             if ((!trainingMode && ammo <= 0) || isReloading) return;
             const now = Date.now() / 1000;
@@ -2943,7 +2943,7 @@
             roleSkillNotice._hideTimer = setTimeout(() => { roleSkillNotice.style.display = 'none'; }, 2200);
         }
         function activateRoleSkill() {
-            if (!gameStarted || isPaused || playerDeathPending || roleSkillCooldown > 0) return;
+            if (!gameStarted || isPaused || roundTransition || playerDeathPending || roleSkillCooldown > 0) return;
             const def = roleDefinitions[selectedRole];
             if (selectedRole === 'duelist') {
                 // 瞬間移動ではなく、前方へ弧を描いて飛び込む短いジャンプダッシュ
@@ -3052,7 +3052,7 @@
                     option.classList.toggle('selected', selected);
                     option.setAttribute('aria-pressed', String(selected));
                 });
-                modeStatus.textContent = selectedGameMode === 'training' ? '射撃訓練場：動く標的・命中率表示・弾数無制限' : '通常戦闘：マップ内でダミーと戦う';
+                modeStatus.textContent = selectedGameMode === 'training' ? '射撃訓練場：動く標的・命中率表示・弾数無制限' : '通常戦闘：3対3・先取7ラウンド';
             });
         });
         document.getElementById('start-button').addEventListener('click', () => {
