@@ -1799,6 +1799,9 @@
         let selectedRole = 'duelist';
         let roleSkillCooldown = 0;
         let roleSkillBoost = 0;
+        // デュエリストの前方ジャンプダッシュ用状態
+        let dashTimeRemaining = 0;
+        const dashDirection = new THREE.Vector3();
         let trainingMode = false;
         let trainingShots = 0;
         let trainingHits = 0;
@@ -2819,17 +2822,19 @@
             if (!gameStarted || isPaused || playerDeathPending || roleSkillCooldown > 0) return;
             const def = roleDefinitions[selectedRole];
             if (selectedRole === 'duelist') {
+                // 瞬間移動ではなく、前方へ弧を描いて飛び込む短いジャンプダッシュ
                 const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-                const nx = playerPos.x + forward.x * 5;
-                const nz = playerPos.z + forward.z * 5;
-                if (!checkCollision(nx, nz, PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + .2)) {
-                    playerPos.x = Math.max(WORLD_BOUNDS.minX + PLAYER_RADIUS, Math.min(nx, WORLD_BOUNDS.maxX - PLAYER_RADIUS));
-                    playerPos.z = Math.max(WORLD_BOUNDS.minZ + PLAYER_RADIUS, Math.min(nz, WORLD_BOUNDS.maxZ - PLAYER_RADIUS));
-                    showRoleSkillNotice('ラッシュ！');
-                } else {
+                const testX = playerPos.x + forward.x * 1.2;
+                const testZ = playerPos.z + forward.z * 1.2;
+                if (checkCollision(testX, testZ, PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + 0.2)) {
                     showRoleSkillNotice('前方に障害物があるよ');
                     return;
                 }
+                dashDirection.copy(forward);
+                dashTimeRemaining = 0.28;
+                velocityY = Math.max(velocityY, 0.27);
+                isGrounded = false;
+                showRoleSkillNotice('ラッシュ！');
             } else if (selectedRole === 'initiator') {
                 const nearby = dummies.filter(d => d.isAlive && Math.hypot(d.group.position.x-playerPos.x,d.group.position.z-playerPos.z) <= 45);
                 nearby.forEach(d => {
@@ -3004,6 +3009,12 @@
             // 斜め移動でも前後左右と同じ速度にする
             if (moveVec.lengthSq() > 1) moveVec.normalize();
             moveVec.multiplyScalar(MOVE_SPEED * frameScale);
+            // ダッシュ中は前方への推進力を加え、通常の衝突判定を通して移動させる
+            if (dashTimeRemaining > 0) {
+                const dashFrame = Math.min(delta, dashTimeRemaining);
+                moveVec.addScaledVector(dashDirection, 0.34 * dashFrame * 60);
+                dashTimeRemaining = Math.max(0, dashTimeRemaining - delta);
+            }
 
             const nX = Math.max(WORLD_BOUNDS.minX + PLAYER_RADIUS, Math.min(playerPos.x + moveVec.x, WORLD_BOUNDS.maxX - PLAYER_RADIUS));
             const nZ = Math.max(WORLD_BOUNDS.minZ + PLAYER_RADIUS, Math.min(playerPos.z + moveVec.z, WORLD_BOUNDS.maxZ - PLAYER_RADIUS));
