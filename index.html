@@ -2360,12 +2360,12 @@
             document.getElementById('buy-status').textContent = WEAPON_NAMES[id] + 'を購入しました！';
             updateBuyShopUI();
         }
-        function finishBuyPhase() {
+        function finishBuyPhase(userInitiated = false) {
             if (!buyPhaseActive) return;
             buyPhaseActive = false; buyOverlay.style.display = 'none';
             if (buyCountdownInterval) clearInterval(buyCountdownInterval);
             buyCountdownInterval = null;
-            if (selectedControlMode === 'pc' && document.body.requestPointerLock) document.body.requestPointerLock();
+            if (userInitiated && selectedControlMode === 'pc' && document.body.requestPointerLock) document.body.requestPointerLock();
         }
         function openBuyPhase() {
             if (!roundModeActive) return;
@@ -2384,7 +2384,7 @@
             }, 1000);
         }
         document.querySelectorAll('.buy-weapon').forEach(button => button.addEventListener('click', () => purchaseWeapon(button.dataset.buyWeapon)));
-        document.getElementById('buy-start-button').addEventListener('click', finishBuyPhase);
+        document.getElementById('buy-start-button').addEventListener('click', () => finishBuyPhase(true));
 
         function oppositeTeam(team) { return team === 'attackers' ? 'defenders' : 'attackers'; }
         function updateRoundHud() {
