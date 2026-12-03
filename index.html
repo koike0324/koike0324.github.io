@@ -2365,6 +2365,7 @@
             buyPhaseActive = false; buyOverlay.style.display = 'none';
             if (buyCountdownInterval) clearInterval(buyCountdownInterval);
             buyCountdownInterval = null;
+            pauseOpenButton.style.display = 'block'; roleSkillButton.style.display = 'block';
             if (userInitiated && selectedControlMode === 'pc' && document.body.requestPointerLock) document.body.requestPointerLock();
         }
         function openBuyPhase() {
@@ -2374,7 +2375,9 @@
             document.getElementById('buy-round-info').textContent = 'ROUND ' + roundNumber + '：武器を購入して準備しよう';
             document.getElementById('buy-status').textContent = 'ピストルは初期装備です';
             document.getElementById('buy-countdown').textContent = '購入時間：20秒';
-            buyOverlay.style.display = 'flex'; updateBuyShopUI();
+            buyOverlay.style.display = 'flex';
+            pauseOpenButton.style.display = 'none'; roleSkillButton.style.display = 'none';
+            updateBuyShopUI();
             if (buyCountdownInterval) clearInterval(buyCountdownInterval);
             buyCountdownInterval = setInterval(() => {
                 if (!buyPhaseActive) return;
@@ -2534,7 +2537,7 @@
         }
 
         function setPaused(value) {
-            if (!gameStarted) return;
+            if (!gameStarted || buyPhaseActive) return;
             isPaused = Boolean(value);
             pauseOverlay.style.display = isPaused ? 'flex' : 'none';
             if (isPaused && document.pointerLockElement && document.exitPointerLock) {
