@@ -781,6 +781,53 @@
             left: auto !important;
         }
 
+        /* 最終上書き：横向きタッチ端末の右側操作HUD */
+        html.mobile-layout #aim-toggle,
+        html.mobile-layout #ads-button {
+            position: fixed !important;
+            top: auto !important;
+            bottom: calc(var(--hud-edge) + var(--hud-fire) + 12px) !important;
+            width: var(--hud-aim) !important;
+            height: var(--hud-aim) !important;
+            min-width: var(--hud-aim) !important;
+            padding: 3px !important;
+            border-radius: 50% !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            box-sizing: border-box !important;
+            font-size: clamp(8px, 1.35vmin, 10px) !important;
+            line-height: 1.05 !important;
+            text-align: center !important;
+            z-index: 50 !important;
+        }
+        html.mobile-layout #aim-toggle {
+            right: calc(var(--hud-edge) + var(--hud-aim) + var(--hud-control-gap)) !important;
+            left: auto !important;
+        }
+        html.mobile-layout #ads-button {
+            right: var(--hud-edge) !important;
+            left: auto !important;
+        }
+        html.mobile-layout #role-skill-button {
+            position: fixed !important;
+            right: calc(var(--hud-fire) + 2 * var(--hud-edge) + var(--hud-small) + var(--hud-control-gap)) !important;
+            bottom: var(--hud-edge) !important;
+            top: auto !important;
+            left: auto !important;
+            width: var(--hud-small) !important;
+            height: var(--hud-small) !important;
+            min-width: var(--hud-small) !important;
+            padding: 3px !important;
+            border-radius: 50% !important;
+            box-sizing: border-box !important;
+            text-align: center !important;
+            font-size: clamp(8px, 1.35vmin, 10px) !important;
+            line-height: 1.05 !important;
+            white-space: normal !important;
+            z-index: 50 !important;
+        }
+
     </style>
 </head>
 <body>
