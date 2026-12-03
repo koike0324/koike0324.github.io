@@ -2021,18 +2021,11 @@
 
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
         // 遮蔽物や建物の中に重ならない安全な位置を探して開始・復帰
-        const CITY_START_PREFERRED = {x:98,z:-92};
+        // プレイヤー・味方チームの開始位置。敵チームは反対側に配置する
+        const PLAYER_TEAM_SPAWN = { x: 30, z: -30 };
+        const ENEMY_TEAM_SPAWN = { x: 160, z: -30 };
         function findCityStartPosition() {
-            for (let radius = 0; radius <= 24; radius += 1) {
-                for (let step = 0; step < 32; step++) {
-                    const angle = step * Math.PI / 16;
-                    const x = CITY_START_PREFERRED.x + Math.cos(angle) * radius;
-                    const z = CITY_START_PREFERRED.z + Math.sin(angle) * radius;
-                    if (x < WORLD_BOUNDS.minX + 2 || x > WORLD_BOUNDS.maxX - 2 || z < WORLD_BOUNDS.minZ + 2 || z > WORLD_BOUNDS.maxZ - 2) continue;
-                    if (!checkCollision(x, z, PLAYER_RADIUS + 0.25)) return {x,z};
-                }
-            }
-            return {x:78,z:-145};
+            return { x: PLAYER_TEAM_SPAWN.x, z: PLAYER_TEAM_SPAWN.z };
         }
         function respawnPlayer() {
             const spawn = findCityStartPosition();
@@ -2042,8 +2035,8 @@
             updatePlayerHealthUI();
             velocityY = 0;
             isGrounded = true;
-            // 開始・復帰時はコンテナアリーナの奥側を向く
-            yaw = Math.PI;
+            // 敵側の右上を向く
+            yaw = -Math.PI / 2;
             pitch = -0.35;
             clearInputState();
             return spawn;
@@ -2350,36 +2343,27 @@
             roundHud.textContent = 'ROUND ' + roundNumber + (overtimeActive ? '（延長）' : '') +
                 '　攻撃 ' + attackScore + ' - ' + defenseScore + ' 防衛　｜　あなた：' + sideName;
         }
-        function getCpuSpawnPosition(usedPositions) {
-            // CPUは建物・高台・スロープの中ではなく、都会エリアの平らな地面に配置する
-            const candidates = [];
-            const spacing = usedPositions.length >= 3 ? 5.2 : 6.0;
-            for (let z = WORLD_BOUNDS.minZ + 3; z <= WORLD_BOUNDS.maxZ - 3; z += 2) {
-                for (let x = WORLD_BOUNDS.minX + 3; x <= WORLD_BOUNDS.maxX - 3; x += 2) {
-                    const groundY = getGroundHeightAt(x,z);
-                    if (groundY > 0.08) continue;
-                    if (checkCollision(x,z,0.7,groundY,groundY+2.4)) continue;
-                    const playerDistance = Math.hypot(x-playerPos.x,z-playerPos.z);
-                    if (playerDistance < 12 || playerDistance > 42) continue;
-                    if (usedPositions.some(q => Math.hypot(x-q.x,z-q.z) < spacing)) continue;
-                    candidates.push({x,z});
+        function getCpuSpawnPosition(usedPositions, team) {
+            // 自分・味方は左上、敵は右上の固定スポーン地点から配置
+            const base = team === playerTeam ? PLAYER_TEAM_SPAWN : ENEMY_TEAM_SPAWN;
+            const offsets = team === playerTeam
+                ? [[-5,5],[5,5]]
+                : [[-5,5],[5,5],[0,9]];
+            const offset = offsets[usedPositions.length] || [0, 12 + usedPositions.length * 2];
+            const preferred = { x: base.x + offset[0], z: base.z + offset[1] };
+            if (!checkCollision(preferred.x, preferred.z, 0.7, 0, 2.4)) return preferred;
+            // 万一障害物と重なった場合だけ、スポーン地点の近くで安全な位置を探す
+            for (let radius = 1; radius <= 8; radius += 1) {
+                for (let step = 0; step < 16; step++) {
+                    const angle = step * Math.PI / 8;
+                    const x = base.x + Math.cos(angle) * radius;
+                    const z = base.z + Math.sin(angle) * radius;
+                    if (checkCollision(x, z, 0.7, 0, 2.4)) continue;
+                    if (usedPositions.some(q => Math.hypot(x-q.x,z-q.z) < 3.5)) continue;
+                    return { x, z };
                 }
             }
-            if (candidates.length) return candidates[Math.floor(Math.random()*candidates.length)];
-
-            // 近い範囲に空きが少ない場合は、CPU同士の間隔だけ少し緩めて安全な平地を再検索
-            for (let z = WORLD_BOUNDS.minZ + 3; z <= WORLD_BOUNDS.maxZ - 3; z += 2) {
-                for (let x = WORLD_BOUNDS.minX + 3; x <= WORLD_BOUNDS.maxX - 3; x += 2) {
-                    const groundY = getGroundHeightAt(x,z);
-                    if (groundY > 0.08 || checkCollision(x,z,0.7,groundY,groundY+2.4)) continue;
-                    const playerDistance = Math.hypot(x-playerPos.x,z-playerPos.z);
-                    if (playerDistance < 8 || playerDistance > 48) continue;
-                    if (usedPositions.some(q => Math.hypot(x-q.x,z-q.z) < 3.8)) continue;
-                    return {x,z};
-                }
-            }
-            // 安全地点が見つからない場合に、マップ外や建物内部へ出すことを防ぐ
-            return {x:98,z:-145};
+            return preferred;
         }
         function assignRoundTeams() {
             for (let i=0;i<dummies.length;i++) {
@@ -2399,8 +2383,12 @@
             respawnPlayer();
             document.getElementById('you-died-overlay').style.display='none';
             const used=[];
-            for(const dummy of dummies) {
-                const p=getCpuSpawnPosition(used); used.push(p);
+            for(let i=0;i<dummies.length;i++) {
+                const dummy=dummies[i];
+                const team=i<2?playerTeam:oppositeTeam(playerTeam);
+                const teamUsed=used.filter(p=>p.team===team);
+                const p=getCpuSpawnPosition(teamUsed,team);
+                p.team=team; used.push(p);
                 dummy.group.position.set(p.x,getGroundHeightAt(p.x,p.z),p.z);
                 dummy.group.visible=true; dummy.group.scale.set(1,1,1);
                 dummy.isAlive=true; dummy.health=dummy.maxHealth; dummy.respawnTimer=0;
