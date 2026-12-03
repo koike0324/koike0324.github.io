@@ -2000,7 +2000,7 @@
 
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
         // 遮蔽物や建物の中に重ならない安全な位置を探して開始・復帰
-        const CITY_START_PREFERRED = {x:98,z:-145};
+        const CITY_START_PREFERRED = {x:98,z:-92};
         function findCityStartPosition() {
             for (let radius = 0; radius <= 24; radius += 1) {
                 for (let step = 0; step < 32; step++) {
@@ -2021,7 +2021,7 @@
             updatePlayerHealthUI();
             velocityY = 0;
             isGrounded = true;
-            // 開始・復帰時はBサイト側の高台（zが小さい方向ではなく南側）を向く
+            // 開始・復帰時はコンテナアリーナの奥側を向く
             yaw = Math.PI;
             pitch = -0.35;
             clearInputState();
