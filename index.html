@@ -84,6 +84,15 @@
         }
         #start-button:active { transform: scale(.98); }
         #start-hint { margin: 16px 0 0; color: #91a5b5; font-size: 12px; }
+        #game-settings { margin: 10px auto 16px; padding: 16px; max-width: 420px; border: 1px solid rgba(100,200,245,.4); border-radius: 12px; background: rgba(2,12,24,.72); text-align: left; }
+        #game-settings[hidden] { display: none !important; }
+        #game-settings h2 { margin: 0 0 14px; font-size: 17px; color: #dff5ff; }
+        .setting-row { display: block; margin: 14px 0; color: #eaf5fb; font-size: 14px; font-weight: 700; }
+        .setting-row span { display: flex; justify-content: space-between; gap: 12px; }
+        .setting-row input { width: 100%; margin-top: 10px; accent-color: #36b9f2; }
+        .settings-note { margin: 8px 0 0; color: #a9c8d8; font-size: 12px; line-height: 1.6; }
+        #aim-toggle { display: none !important; }
+
         #online-open-button { width:min(280px,100%); margin:12px auto 0; padding:12px 18px; border:1px solid #53d5ff; border-radius:10px; background:rgba(22,120,170,.22); color:#eafaff; font-size:15px; font-weight:700; cursor:pointer; }
         #online-panel { display:none; margin:18px auto 0; padding:16px; max-width:390px; border:1px solid rgba(130,210,245,.35); border-radius:12px; background:rgba(2,12,24,.88); text-align:left; }
         #online-panel h2 { margin:0 0 10px; font-size:18px; }
@@ -971,6 +980,19 @@
                 <button class="control-option" type="button" data-control="screen" aria-pressed="false">📱 画面で操作</button>
             </div>
             <p id="control-status" aria-live="polite">選択中：PCで操作</p>
+            <button id="settings-toggle" class="online-action secondary" type="button" aria-expanded="false">⚙️ 設定</button>
+            <section id="game-settings" aria-label="ゲーム設定" hidden>
+                <h2>GAME SETTINGS</h2>
+                <label class="setting-row" for="mouse-sensitivity">
+                    <span>マウス感度 <strong id="mouse-sensitivity-value">5</strong></span>
+                    <input id="mouse-sensitivity" type="range" min="1" max="15" value="5" step="1">
+                </label>
+                <label class="setting-row" for="auto-aim-strength">
+                    <span>オートエイムの強さ <strong id="auto-aim-strength-value">37</strong></span>
+                    <input id="auto-aim-strength" type="range" min="0" max="100" value="37" step="1">
+                </label>
+                <p class="settings-note">オートエイムは試合開始時からONになります。強さは狙いを補正する速さです。</p>
+            </section>
             <button id="start-button" type="button">GAME START</button>
             <button id="online-open-button" type="button">🌐 オンライン対戦</button>
             <section id="online-panel" aria-label="オンライン対戦">
@@ -1023,7 +1045,6 @@
         <div id="ammo-display">15 / 15</div>
         <div id="weapon-display">PISTOL</div>
         <button id="pause-open-button" type="button" aria-label="ポーズメニューを開く">Ⅱ PAUSE</button>
-        <button id="aim-toggle" type="button" aria-pressed="false">AUTO AIM: OFF</button>
         <button id="ads-button" type="button" aria-pressed="false">AIM: OFF</button>
         <div id="scope-overlay" aria-hidden="true"></div>
 
@@ -1714,10 +1735,6 @@
                 e.preventDefault();
                 startReload();
             }
-            if (e.key.toLowerCase() === 'f' && selectedControlMode === 'pc' && !e.repeat) {
-                e.preventDefault();
-                toggleAutoAim(e);
-            }
             if (e.key.toLowerCase() === 'e') {
                 e.preventDefault();
                 swapWeapon();
@@ -1739,8 +1756,8 @@
 
         document.addEventListener('mousemove', e => {
             if (document.pointerLockElement === document.body) {
-                yaw -= e.movementX * 0.005;
-                pitch -= e.movementY * 0.005;
+                yaw -= e.movementX * mouseSensitivity;
+                pitch -= e.movementY * mouseSensitivity;
                 pitch = Math.max(-1.45, Math.min(1.45, pitch));
             }
         });
@@ -1856,18 +1873,10 @@
             if (!cachedShotBlockers) cachedShotBlockers = scene.children.filter(object => object.userData.blocksShots);
             return cachedShotBlockers;
         }
-        let autoAimEnabled = false;
-        const aimToggle = document.getElementById('aim-toggle');
-        function toggleAutoAim(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            autoAimEnabled = !autoAimEnabled;
-            aimToggle.textContent = autoAimEnabled ? 'AUTO AIM: ON' : 'AUTO AIM: OFF';
-            aimToggle.classList.toggle('enabled', autoAimEnabled);
-            aimToggle.setAttribute('aria-pressed', String(autoAimEnabled));
-        }
-        // タッチ端末でも確実に反応するよう Pointer Events で切り替える
-        aimToggle.addEventListener('pointerdown', toggleAutoAim);
+        // オートエイムは常時ON。強さはスタート画面の設定で調整
+        let autoAimEnabled = true;
+        let mouseSensitivity = 0.005;
+        let autoAimStrength = 2.22;
 
         // ONの間は狙いを少しずつ補正する。ロック対象を維持して視点の揺れを防ぐ
         let lockedAimDummy = null;
@@ -1931,7 +1940,7 @@
             const angleDelta = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 
             // 補正を弱め、手動エイムを邪魔しない滑らかな追尾にする
-            const trackingStrength = 1 - Math.exp(-Math.max(0, delta) * 2.2);
+            const trackingStrength = 1 - Math.exp(-Math.max(0, delta) * autoAimStrength);
             yaw += angleDelta(targetYaw - yaw) * trackingStrength;
             pitch += (targetPitch - pitch) * trackingStrength;
             pitch = Math.max(-1.45, Math.min(1.45, pitch));
@@ -2848,7 +2857,7 @@
         });
         function applyControlMode() {
             const screenMode = selectedControlMode === 'screen';
-            ['joystick-container','fire-button','jump-button','weapon-swap-button','reload-button','aim-toggle','ads-button'].forEach(id => {
+            ['joystick-container','fire-button','jump-button','weapon-swap-button','reload-button','ads-button'].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.classList.toggle('mobile-visible', screenMode);
@@ -3003,6 +3012,26 @@
         }, true);
         updateRoleSkillUI();
 
+        const settingsToggle = document.getElementById('settings-toggle');
+        const gameSettings = document.getElementById('game-settings');
+        const mouseSensitivityInput = document.getElementById('mouse-sensitivity');
+        const mouseSensitivityValue = document.getElementById('mouse-sensitivity-value');
+        const autoAimStrengthInput = document.getElementById('auto-aim-strength');
+        const autoAimStrengthValue = document.getElementById('auto-aim-strength-value');
+        settingsToggle.addEventListener('click', () => {
+            const opening = gameSettings.hidden;
+            gameSettings.hidden = !opening;
+            settingsToggle.setAttribute('aria-expanded', String(opening));
+            settingsToggle.textContent = opening ? '⚙️ 設定を閉じる' : '⚙️ 設定';
+        });
+        mouseSensitivityInput.addEventListener('input', () => {
+            mouseSensitivity = Number(mouseSensitivityInput.value) * 0.001;
+            mouseSensitivityValue.textContent = mouseSensitivityInput.value;
+        });
+        autoAimStrengthInput.addEventListener('input', () => {
+            autoAimStrength = Number(autoAimStrengthInput.value) * 0.06;
+            autoAimStrengthValue.textContent = autoAimStrengthInput.value;
+        });
         const modeOptionButtons = [...document.querySelectorAll('.mode-option')];
         const modeStatus = document.getElementById('mode-status');
         modeOptionButtons.forEach(button => {
@@ -3019,6 +3048,7 @@
         });
         document.getElementById('start-button').addEventListener('click', () => {
             if (gameStarted) return;
+            autoAimEnabled = true;
             trainingMode = selectedGameMode === 'training';
             document.body.classList.toggle('training-mode', trainingMode);
             trainingShots = 0; trainingHits = 0;
