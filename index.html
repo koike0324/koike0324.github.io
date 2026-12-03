@@ -2010,24 +2010,36 @@
 
         function checkCollision(x, z, radius, bottomY = 0, topY = 1.8) {
             for (const c of colliders) {
-                if (c.type === 'ellipse') continue; // 丘は通行可能な地形として扱う
-
-                // プレイヤーやダミーの高さと障害物の高さが重なる場合だけ衝突させる
+                if (c.type === 'ellipse') continue;
+                // 障害物とキャラクターの縦方向が重なる場合だけ判定する
                 const obstacleBottom = c.minY ?? 0;
                 const obstacleTop = obstacleBottom + (c.height ?? 2);
                 if (topY <= obstacleBottom || bottomY >= obstacleTop) continue;
 
+                // 円形のキャラクターと矩形障害物の最近接点で正確に判定する
                 const closestX = Math.max(c.minX, Math.min(x, c.maxX));
                 const closestZ = Math.max(c.minZ, Math.min(z, c.maxZ));
-                const distX = x - closestX;
-                const distZ = z - closestZ;
-                const distSq = distX * distX + distZ * distZ;
-
-                if (distSq < radius * radius) {
-                    return true;
-                }
+                const dx = x - closestX;
+                const dz = z - closestZ;
+                if (dx * dx + dz * dz <= radius * radius + 0.0001) return true;
             }
             return false;
+        }
+
+        // 移動を細かく分割して判定し、高速移動・ダッシュでも壁をすり抜けないようにする。
+        // X/Zを別々に処理するため、壁に沿って滑る動きも維持する。
+        function moveWithCollision(x, z, dx, dz, radius, bottomY, topY, bounds) {
+            let px = x, pz = z;
+            const distance = Math.hypot(dx, dz);
+            const steps = Math.max(1, Math.ceil(distance / Math.max(0.12, radius * 0.35)));
+            const stepX = dx / steps, stepZ = dz / steps;
+            for (let i = 0; i < steps; i++) {
+                const nextX = Math.max(bounds.minX + radius, Math.min(px + stepX, bounds.maxX - radius));
+                if (!checkCollision(nextX, pz, radius, bottomY, topY)) px = nextX;
+                const nextZ = Math.max(bounds.minZ + radius, Math.min(pz + stepZ, bounds.maxZ - radius));
+                if (!checkCollision(px, nextZ, radius, bottomY, topY)) pz = nextZ;
+            }
+            return { x: px, z: pz };
         }
 
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
@@ -2172,15 +2184,17 @@
                 newX = Math.max(areaBounds.minX + 1, Math.min(newX, areaBounds.maxX - 1));
                 newZ = Math.max(areaBounds.minZ + 1, Math.min(newZ, areaBounds.maxZ - 1));
 
-                if (moveSpeed > 0 && !checkCollision(newX, newZ, 0.35, dummy.group.position.y, dummy.group.position.y + 2.35)) {
-                    dummy.group.position.x = newX;
-                    dummy.group.position.z = newZ;
-                    if (!chasing) dummy.group.rotation.y = moveDir;
-                } else if (moveSpeed > 0) {
-                    // 障害物に当たったら横方向だけでも進めるようにする
-                    if (!checkCollision(newX, dummy.group.position.z, 0.35, dummy.group.position.y, dummy.group.position.y + 2.35)) dummy.group.position.x = newX;
-                    else if (!checkCollision(dummy.group.position.x, newZ, 0.35, dummy.group.position.y, dummy.group.position.y + 2.35)) dummy.group.position.z = newZ;
-                    else if (!chasing) dummy.moveDir = Math.random() * Math.PI * 2;
+                if (moveSpeed > 0) {
+                    const moved = moveWithCollision(
+                        dummy.group.position.x, dummy.group.position.z,
+                        newX - dummy.group.position.x, newZ - dummy.group.position.z,
+                        0.48, dummy.group.position.y, dummy.group.position.y + 2.35, areaBounds
+                    );
+                    const didMove = Math.hypot(moved.x-dummy.group.position.x, moved.z-dummy.group.position.z) > 0.0001;
+                    dummy.group.position.x = moved.x;
+                    dummy.group.position.z = moved.z;
+                    if (!didMove && !chasing) dummy.moveDir = Math.random() * Math.PI * 2;
+                    else if (didMove && !chasing) dummy.group.rotation.y = moveDir;
                 }
 
                 dummy.group.position.y = getGroundHeightAt(dummy.group.position.x,dummy.group.position.z);
@@ -2839,23 +2853,13 @@
                 dashTimeRemaining = Math.max(0, dashTimeRemaining - delta);
             }
 
-            const nX = Math.max(WORLD_BOUNDS.minX + PLAYER_RADIUS, Math.min(playerPos.x + moveVec.x, WORLD_BOUNDS.maxX - PLAYER_RADIUS));
-            const nZ = Math.max(WORLD_BOUNDS.minZ + PLAYER_RADIUS, Math.min(playerPos.z + moveVec.z, WORLD_BOUNDS.maxZ - PLAYER_RADIUS));
-
-            // 高台の側面から直接よじ登れないようにし、階段の一段分だけ上昇を許可
-            const MAX_STEP_UP = 0.46;
-            const canStepUpTo = (x,z) => {
-                const currentFloor = getGroundHeightAt(playerPos.x,playerPos.z);
-                const nextFloor = getGroundHeightAt(x,z);
-                // 地上では急な段差を防ぎ、ジャンプ中・落下中は高低差を越えられるようにする
-                return !isGrounded || nextFloor <= currentFloor + MAX_STEP_UP;
-            };
-            if (!checkCollision(nX, playerPos.z, PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + 0.2) && canStepUpTo(nX,playerPos.z)) {
-                playerPos.x = nX;
-            }
-            if (!checkCollision(playerPos.x, nZ, PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + 0.2) && canStepUpTo(playerPos.x,nZ)) {
-                playerPos.z = nZ;
-            }
+            // プレイヤーの当たり判定を細分化。コンテナ角へのめり込みと高速移動時の貫通を防ぐ。
+            const resolvedPlayer = moveWithCollision(
+                playerPos.x, playerPos.z, moveVec.x, moveVec.z,
+                PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + 0.2, WORLD_BOUNDS
+            );
+            playerPos.x = resolvedPlayer.x;
+            playerPos.z = resolvedPlayer.z;
 
             velocityY -= 0.019 * frameScale;
             playerPos.y += velocityY * frameScale;
