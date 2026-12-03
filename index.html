@@ -1784,6 +1784,57 @@
             }, 140);
         }
 
+        // CPU全員共通：遠くからでも見分けやすい太く明るい弾道
+        function createCpuBulletTrail(start, end) {
+            const direction = end.clone().sub(start);
+            const length = direction.length();
+            if (length < 0.15) return;
+            const center = start.clone().add(end).multiplyScalar(0.5);
+            const rotation = new THREE.Quaternion().setFromUnitVectors(
+                new THREE.Vector3(0, 1, 0), direction.normalize()
+            );
+            const glowGeometry = new THREE.CylinderGeometry(0.055, 0.055, length, 8, 1, false);
+            const coreGeometry = new THREE.CylinderGeometry(0.022, 0.022, length, 8, 1, false);
+            const glowMaterial = new THREE.MeshBasicMaterial({
+                color: 0xff3218, transparent: true, opacity: 0.38,
+                depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+                toneMapped: false
+            });
+            const coreMaterial = new THREE.MeshBasicMaterial({
+                color: 0xffffb0, transparent: true, opacity: 1,
+                depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+                toneMapped: false
+            });
+            const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+            const core = new THREE.Mesh(coreGeometry, coreMaterial);
+            for (const mesh of [glow, core]) {
+                mesh.position.copy(center);
+                mesh.quaternion.copy(rotation);
+                mesh.renderOrder = 1001;
+                mesh.frustumCulled = false;
+                scene.add(mesh);
+            }
+            const impactGeometry = new THREE.SphereGeometry(0.075, 8, 6);
+            const impactMaterial = new THREE.MeshBasicMaterial({
+                color: 0xff5a24, depthTest: false, depthWrite: false,
+                toneMapped: false
+            });
+            const tip = new THREE.Mesh(impactGeometry, impactMaterial);
+            tip.position.copy(end);
+            tip.renderOrder = 1002;
+            tip.frustumCulled = false;
+            scene.add(tip);
+            setTimeout(() => {
+                scene.remove(glow, core, tip);
+                glowGeometry.dispose();
+                coreGeometry.dispose();
+                impactGeometry.dispose();
+                glowMaterial.dispose();
+                coreMaterial.dispose();
+                impactMaterial.dispose();
+            }, 420);
+        }
+
         function shoot() {
             if (isPaused || roundTransition || buyPhaseActive || (roundModeActive && !playerRoundAlive)) return;
             const weapon = weapons[currentWeapon];
@@ -2127,7 +2178,7 @@
                             const spreadY = (Math.random() - 0.5) * 0.95;
                             const aimPoint = targetCenter.clone().add(new THREE.Vector3(spreadX, spreadY, 0));
                             const hasSight = hasDummyLineOfSight(dummy, targetDummy);
-                            createBulletTrail(muzzle, aimPoint, 0xff6655);
+                            createCpuBulletTrail(muzzle, aimPoint);
                             const missDistance = aimPoint.distanceTo(targetCenter);
                             const shotHits = hasSight && missDistance <= (targetDummy ? 0.48 : 0.52);
                             if (shotHits) {
