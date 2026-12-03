@@ -1124,7 +1124,18 @@
                 );
                 if (!blocked) return { x, z };
             }
-            return { x: 0, z: 0 };
+            // ランダム候補が尽きた場合も、全域を走査して安全地点を返す。
+            for (let z = DUMMY_BOUNDS.minZ + margin; z <= DUMMY_BOUNDS.maxZ - margin; z += 1.5) {
+                for (let x = DUMMY_BOUNDS.minX + margin; x <= DUMMY_BOUNDS.maxX - margin; x += 1.5) {
+                    const blocked = colliders.some(c =>
+                        x > c.minX - margin && x < c.maxX + margin &&
+                        z > c.minZ - margin && z < c.maxZ + margin
+                    );
+                    if (!blocked) return { x, z };
+                }
+            }
+            // マップ内に安全地点がない場合は、マップ中央寄りの既知の空き地点を返す。
+            return { x: 75, z: -92 };
         }
         // エリア中央を基準に、障害物に重ならない最も近い地点を探す
         function findAreaCenterSpawn(area, margin = 1.2) {
@@ -2344,26 +2355,38 @@
                 '　攻撃 ' + attackScore + ' - ' + defenseScore + ' 防衛　｜　あなた：' + sideName;
         }
         function getCpuSpawnPosition(usedPositions, team) {
-            // 自分・味方は左上、敵は右上の固定スポーン地点から配置
+            // 自分・味方は左上、敵は右上の固定スポーン地点を基準にする。
             const base = team === playerTeam ? PLAYER_TEAM_SPAWN : ENEMY_TEAM_SPAWN;
             const offsets = team === playerTeam
                 ? [[-5,5],[5,5]]
                 : [[-5,5],[5,5],[0,9]];
             const offset = offsets[usedPositions.length] || [0, 12 + usedPositions.length * 2];
             const preferred = { x: base.x + offset[0], z: base.z + offset[1] };
-            if (!checkCollision(preferred.x, preferred.z, 0.7, 0, 2.4)) return preferred;
-            // 万一障害物と重なった場合だけ、スポーン地点の近くで安全な位置を探す
-            for (let radius = 1; radius <= 8; radius += 1) {
-                for (let step = 0; step < 16; step++) {
-                    const angle = step * Math.PI / 8;
+            const isSafe = (x,z) =>
+                x >= WORLD_BOUNDS.minX + 1.4 && x <= WORLD_BOUNDS.maxX - 1.4 &&
+                z >= WORLD_BOUNDS.minZ + 1.4 && z <= WORLD_BOUNDS.maxZ - 1.4 &&
+                !checkCollision(x, z, 1.15, 0, 2.4) &&
+                !usedPositions.some(q => Math.hypot(x-q.x,z-q.z) < 3.2);
+            if (isSafe(preferred.x, preferred.z)) return preferred;
+            // 固定スポーン地点の近くから、障害物・味方と重ならない位置を探す。
+            for (let radius = 1; radius <= 22; radius += 1) {
+                for (let step = 0; step < 32; step++) {
+                    const angle = step * Math.PI / 16;
                     const x = base.x + Math.cos(angle) * radius;
                     const z = base.z + Math.sin(angle) * radius;
-                    if (checkCollision(x, z, 0.7, 0, 2.4)) continue;
-                    if (usedPositions.some(q => Math.hypot(x-q.x,z-q.z) < 3.5)) continue;
-                    return { x, z };
+                    if (isSafe(x,z)) return { x, z };
                 }
             }
-            return preferred;
+            // 周辺が塞がれている場合は、マップ全体から安全な地点を探す。
+            for (let radius = 1; radius <= 80; radius += 2) {
+                for (let step = 0; step < 48; step++) {
+                    const angle = step * Math.PI / 24;
+                    const x = base.x + Math.cos(angle) * radius;
+                    const z = base.z + Math.sin(angle) * radius;
+                    if (isSafe(x,z)) return { x, z };
+                }
+            }
+            return findOpenPosition(2.5);
         }
         function assignRoundTeams() {
             for (let i=0;i<dummies.length;i++) {
