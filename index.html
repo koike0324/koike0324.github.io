@@ -1047,6 +1047,8 @@
             dummyGroup.add(body);
 
             const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshStandardMaterial({color: 0xffcc99}));
+            // ピストル・スナイパーの頭部ワンパン判定に使う
+            head.userData.isHead = true;
             head.position.y = 2;
             dummyGroup.add(head);
 
