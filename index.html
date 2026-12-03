@@ -828,6 +828,104 @@
             z-index: 50 !important;
         }
 
+        /* モバイルHUD整理：右下の操作ボタンを段ごとに分離 */
+        html.mobile-layout {
+            --hud-control-gap: clamp(8px, 1.2vmin, 14px);
+            --hud-aim: clamp(48px, 7vmin, 60px);
+        }
+        html.mobile-layout #fire-button {
+            position: fixed !important;
+            top: auto !important;
+            right: var(--hud-edge) !important;
+            bottom: var(--hud-edge) !important;
+            left: auto !important;
+            width: var(--hud-fire) !important;
+            height: var(--hud-fire) !important;
+            border-radius: 50% !important;
+            z-index: 45 !important;
+        }
+        html.mobile-layout #jump-button {
+            position: fixed !important;
+            top: auto !important;
+            right: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap)) !important;
+            bottom: var(--hud-edge) !important;
+            left: auto !important;
+            width: var(--hud-small) !important;
+            height: var(--hud-small) !important;
+            border-radius: 50% !important;
+            z-index: 45 !important;
+        }
+        html.mobile-layout #role-skill-button {
+            position: fixed !important;
+            top: auto !important;
+            right: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap) + var(--hud-small) + var(--hud-control-gap)) !important;
+            bottom: var(--hud-edge) !important;
+            left: auto !important;
+            width: var(--hud-small) !important;
+            height: var(--hud-small) !important;
+            min-width: var(--hud-small) !important;
+            padding: 3px !important;
+            border-radius: 50% !important;
+            box-sizing: border-box !important;
+            text-align: center !important;
+            white-space: normal !important;
+            line-height: 1.05 !important;
+            font-size: clamp(8px, 1.35vmin, 10px) !important;
+            z-index: 45 !important;
+        }
+        /* リロードをアビリティの真上に置く */
+        html.mobile-layout #reload-button {
+            position: fixed !important;
+            top: auto !important;
+            right: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap) + var(--hud-small) + var(--hud-control-gap)) !important;
+            bottom: calc(var(--hud-edge) + var(--hud-small) + var(--hud-control-gap)) !important;
+            left: auto !important;
+            width: var(--hud-small) !important;
+            height: var(--hud-small) !important;
+            border-radius: 50% !important;
+            z-index: 45 !important;
+        }
+        /* 武器切替はリロードのさらに上 */
+        html.mobile-layout #weapon-swap-button {
+            position: fixed !important;
+            top: auto !important;
+            right: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap) + var(--hud-small) + var(--hud-control-gap)) !important;
+            bottom: calc(var(--hud-edge) + 2 * var(--hud-small) + 2 * var(--hud-control-gap)) !important;
+            left: auto !important;
+            width: var(--hud-small) !important;
+            height: var(--hud-small) !important;
+            border-radius: 50% !important;
+            z-index: 45 !important;
+        }
+        /* オートエイム（左）・覗く（右）は射撃ボタンの上に横並び */
+        html.mobile-layout #aim-toggle,
+        html.mobile-layout #ads-button {
+            position: fixed !important;
+            top: auto !important;
+            bottom: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap)) !important;
+            width: var(--hud-aim) !important;
+            height: var(--hud-aim) !important;
+            min-width: var(--hud-aim) !important;
+            padding: 3px !important;
+            border-radius: 50% !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            box-sizing: border-box !important;
+            text-align: center !important;
+            line-height: 1.05 !important;
+            font-size: clamp(8px, 1.25vmin, 10px) !important;
+            z-index: 45 !important;
+        }
+        html.mobile-layout #aim-toggle {
+            right: calc(var(--hud-edge) + var(--hud-aim) + var(--hud-control-gap)) !important;
+            left: auto !important;
+        }
+        html.mobile-layout #ads-button {
+            right: var(--hud-edge) !important;
+            left: auto !important;
+        }
+
     </style>
 </head>
 <body>
