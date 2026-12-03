@@ -1027,6 +1027,10 @@
         ];
         for(const [x,z,w,h,d] of crateLayout) addBox(x,z,w,h,d,crateMat);
 
+        // 中央の青いライン：ジャンプでも越えられない高い仕切り
+        // マップ上端から中央下側まで連続させ、プレイヤー・CPUの通り抜けを防ぐ
+        addBox(98, -66, 3.5, 10, 88, wallMat);
+
         // アリーナ外周。プレイヤーとCPUがマップ外へ出ないようにする。
         const boundaryMat=new THREE.MeshStandardMaterial({color:0x303940,roughness:0.9});
         addBox(98,-163,154,5,2,boundaryMat);
