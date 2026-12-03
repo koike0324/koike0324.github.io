@@ -805,8 +805,10 @@
             right: calc(var(--hud-edge) + var(--hud-aim) + var(--hud-control-gap)) !important;
             left: auto !important;
         }
+        /* 覗くボタンは中段へ移動し、リロードの右隣に配置 */
         html.mobile-layout #ads-button {
-            right: var(--hud-edge) !important;
+            right: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap)) !important;
+            bottom: calc(var(--hud-edge) + var(--hud-small) + var(--hud-control-gap)) !important;
             left: auto !important;
         }
         html.mobile-layout #role-skill-button {
