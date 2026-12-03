@@ -1262,7 +1262,7 @@
         const WEAPON_NAMES = { pistol: 'ピストル', rifle: 'ライフル', sniper: 'スナイパー', shotgun: 'ショットガン' };
         const WEAPON_PRICES = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
         let ownedWeapons = new Set(['pistol']);
-        let credits = 800;
+        let credits = 3000;
         let currentWeapon = 'pistol';
         let ammo = weapons[currentWeapon].maxAmmo;
         const ammoByWeapon = Object.fromEntries(Object.entries(weapons).map(([id, data]) => [id, data.maxAmmo]));
@@ -2482,7 +2482,7 @@
             assignRoundTeams();
             roundHud.style.display='block';
             resetRoundActors();
-            credits = 800; ownedWeapons = new Set(['pistol']); currentWeapon = 'pistol'; ammo = weapons.pistol.maxAmmo;
+            credits = 3000; ownedWeapons = new Set(['pistol']); currentWeapon = 'pistol'; ammo = weapons.pistol.maxAmmo;
             ammoByWeapon.pistol = weapons.pistol.maxAmmo;
             createGunModel('pistol'); updateShotgunReticle();
             openBuyPhase();
@@ -2744,7 +2744,7 @@
             trainingShots = 0; trainingHits = 0;
             document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
             currentWeapon = 'pistol';
-            ownedWeapons = new Set(['pistol']); credits = 800;
+            ownedWeapons = new Set(['pistol']); credits = 3000;
             ammoByWeapon.pistol = weapons.pistol.maxAmmo;
             ammo = ammoByWeapon[currentWeapon];
             document.getElementById('weapon-display').innerText = currentWeapon.toUpperCase();
