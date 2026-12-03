@@ -941,485 +941,82 @@
         const light = new THREE.HemisphereLight(0xffffff, 0x80bb88, 2);
         scene.add(light);
 
-        const floor = new THREE.Mesh(
-            new THREE.PlaneGeometry(380, 300),
-            new THREE.MeshStandardMaterial({
-                color: 0x2d8a3d,
-                roughness: 0.8,
-                side: THREE.DoubleSide,
-                map: new THREE.CanvasTexture((function() {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = canvas.height = 64;
-                    const ctx = canvas.getContext('2d');
-                    ctx.fillStyle = '#2d8a3d';
-                    ctx.fillRect(0, 0, 64, 64);
-                    for(let i = 0; i < 200; i++) {
-                        ctx.fillStyle = Math.random() > 0.7 ? '#1f6a2a' : '#3a9a47';
-                        ctx.fillRect(Math.random()*64, Math.random()*64, Math.random()*4+1, Math.random()*4+1);
-                    }
-                    return canvas;
-                })())
-            })
-        );
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.z = -60; // 拡張したマップ全体を地面で覆う
-        scene.add(floor);
-
-        function addTree(x, z) {
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 3, 8), new THREE.MeshStandardMaterial({color: 0x8B4513}));
-            trunk.position.set(x, 1.5, z);
-            scene.add(trunk);
-
-            const foliage = new THREE.Mesh(new THREE.SphereGeometry(2, 8, 8), new THREE.MeshStandardMaterial({color: 0x228b22}));
-            foliage.position.set(x, 4, z);
-            scene.add(foliage);
-
-            colliders.push({minX: x-0.8, maxX: x+0.8, minZ: z-0.8, maxZ: z+0.8, width: 1.6, depth: 1.6, height: 3});
-        }
-
+        // 新マップ：平坦なコンテナアリーナ
         const colliders = [];
-        // コンテナの天面と登りスロープを地面判定に登録
         const climbableCoverTops = [];
         const coverAccessRamps = [];
-        const wallMat = new THREE.MeshStandardMaterial({color: 0xc4a570, roughness: 0.9});
-        const damagedWallMat = new THREE.MeshStandardMaterial({color: 0xb8956f, roughness: 0.95});
-        const metalMat = new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.8, roughness: 0.2});
+        const wallMat = new THREE.MeshStandardMaterial({color:0xc4a570,roughness:0.9});
+        const damagedWallMat = new THREE.MeshStandardMaterial({color:0xb8956f,roughness:0.95});
+        const metalMat = new THREE.MeshStandardMaterial({color:0x777f88,metalness:0.65,roughness:0.45});
+        const floorMat = new THREE.MeshStandardMaterial({color:0x555d62,roughness:0.96});
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(190,180),floorMat);
+        floor.rotation.x=-Math.PI/2;
+        floor.position.set(98,0,-92);
+        floor.receiveShadow=true;
+        scene.add(floor);
 
-        function addBox(x, z, w, h, d, mat, isInterior = false) {
-            const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-            m.position.set(x, h/2, z);
-            m.userData.blocksShots = true;
-            scene.add(m);
+        // 地面の高さは全域0。坂・丘・高架・建物の床は作らない。
+        function getGroundHeightAt(x,z) { return 0; }
 
-            if(!isInterior) {
-                colliders.push({
-                    minX: x-w/2, maxX: x+w/2,
-                    minZ: z-d/2, maxZ: z+d/2,
-                    width: w, depth: d, height: h
-                });
-            }
-        }
-
-        function createBuilding(x, z, w, d, h, floors) {
-            // 建物の外壁はプレイヤーの当たり判定に含める
-            addBox(x - w/2, z, 0.5, h, d, wallMat);
-            addBox(x + w/2, z, 0.5, h, d, wallMat);
-            addBox(x, z - d/2, w, h, 0.5, wallMat);
-            addBox(x, z + d/2, w, h, 0.5, wallMat);
-
-            const floorHeight = h / floors;
-            for(let i = 0; i <= floors; i++) {
-                const floorBox = new THREE.Mesh(
-                    new THREE.BoxGeometry(w * 0.8, 0.1, d * 0.8),
-                    new THREE.MeshStandardMaterial({color: 0xc4a570})
-                );
-                floorBox.position.set(x, floorHeight * i + 0.2, z);
-                scene.add(floorBox);
-            }
-        }
-
-        createBuilding(0, -15, 12, 8, 25, 5);
-        addBox(-20, -25, 10, 15, 8, damagedWallMat);
-        addBox(20, -25, 10, 15, 8, wallMat);
-        addBox(0, -50, 20, 18, 10, wallMat);
-        addBox(-15, -35, 6, 8, 8, metalMat);
-        addBox(15, -35, 6, 8, 8, metalMat);
-        addBox(-35, -20, 4, 6, 4, damagedWallMat);
-        addBox(35, -20, 4, 6, 4, damagedWallMat);
-        addBox(-10, -60, 8, 3, 8, metalMat);
-
-        addTree(-40, 0);
-        addTree(40, 0);
-        addTree(-45, -30);
-        addTree(45, -30);
-        addTree(0, 30);
-        addTree(-25, 25);
-        addTree(25, 25);
-
-        // 戦闘エリアに低い壁や崩れた遮蔽物を追加して、曲がりくねった通路を作る
-        // プレイヤーのリスポーン地点 (0, 10) 周辺は平らで広く保つ
-        const coverMat = new THREE.MeshStandardMaterial({color: 0x77766d, roughness: 1});
-        const rubbleMat = new THREE.MeshStandardMaterial({color: 0x9a8065, roughness: 1});
-        const coverLayout = [
-            [-34,-8,12,2.4,1.2,coverMat], [-28,-13,1.2,2.8,10,coverMat],
-            [-35,-20,9,1.8,1.2,rubbleMat], [-12,-7,1.2,2.2,9,coverMat],
-            [13,-8,11,2.5,1.2,coverMat], [24,-14,1.2,2.7,12,rubbleMat],
-            [34,-22,10,1.8,1.2,coverMat], [8,-23,1.2,2.2,9,rubbleMat],
-            [-35,-38,12,2.2,1.2,coverMat], [-27,-43,1.2,2.8,9,rubbleMat],
-            [-12,-31,10,1.7,1.2,rubbleMat], [2,-38,1.2,2.5,11,coverMat],
-            [29,-35,12,2.1,1.2,coverMat], [35,-42,1.2,2.8,10,rubbleMat],
-            [-34,-52,9,1.8,1.2,rubbleMat], [-20,-55,1.2,2.4,8,coverMat],
-            [18,-53,10,2.2,1.2,coverMat], [27,-48,1.2,2.6,9,rubbleMat],
-            [-8,-63,12,2.0,1.2,coverMat], [8,-66,1.2,2.4,9,rubbleMat]
-        ];
-        for (const [x,z,w,h,d,mat] of coverLayout) {
-            addBox(x,z,w,h,d,mat);
-        }
-
-        // 低い岩状の遮蔽物。周囲を回り込めるよう間隔を空けて配置
-        function addRubble(x,z,sx,sy,sz) {
-            const rock = new THREE.Mesh(
-                new THREE.DodecahedronGeometry(1, 0),
-                rubbleMat
-            );
-            rock.scale.set(sx,sy,sz);
-            rock.position.set(x,sy*0.72,z);
-            rock.rotation.set(0.12, x*0.07, 0.08);
-            scene.add(rock);
-            colliders.push({minX:x-sx*0.82,maxX:x+sx*0.82,minZ:z-sz*0.82,maxZ:z+sz*0.82,width:sx*1.64,depth:sz*1.64,height:sy*1.44});
-        }
-        addRubble(-39,-14,2.2,1.5,1.8);
-        addRubble(39,-12,2.4,1.7,2.0);
-        addRubble(-17,-46,2.0,1.4,2.4);
-        addRubble(15,-44,2.3,1.6,2.0);
-        addRubble(-39,-61,2.5,1.8,2.1);
-        addRubble(38,-60,2.2,1.5,2.3);
-
-        // 広い3エリア：平原・丘陵・都会。スタート地点周辺は従来どおり平ら
-        function addGroundZone(x,z,w,d,color,height=0.025) {
-            const zone = new THREE.Mesh(
-                new THREE.PlaneGeometry(w,d),
-                new THREE.MeshStandardMaterial({color, roughness:1, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1})
-            );
-            zone.rotation.x = -Math.PI/2;
-            zone.position.set(x,height,z);
-            scene.add(zone);
-        }
-        // 平原：南東側に広い平坦地と草地の色分け
-        addGroundZone(92, -8, 150, 150, 0x78a94e,0.021);
-        addGroundZone(92, -8, 100, 100, 0x8fba5d,0.024);
-
-        // 丘陵：北西側に複数の丸い丘を配置。丘の裾は障害物として判定
-        addGroundZone(-105, -82, 145, 170, 0x667f3c,0.022);
-        const hillMat = new THREE.MeshStandardMaterial({color:0x718b45, roughness:1, flatShading:true});
-        const hillTopMat = new THREE.MeshStandardMaterial({color:0x879b52, roughness:1, flatShading:true});
-        // 丘エリアはなだらかな山型地形。表示メッシュと足元の高さ計算を同じ式で作る
-        const hillDefinitions = [];
-        // 都会マップは平らな屋上・直角の段差・階段で構成する
-        const cityPlatforms = [
-            {minX:88,maxX:108,minZ:-66,maxZ:-44,height:2.8},   // Aサイト高台
-            {minX:88,maxX:108,minZ:-140,maxZ:-118,height:3.2}, // Bサイト高台
-            {minX:92,maxX:104,minZ:-108,maxZ:-80,height:3.2}   // ミッド高架
-        ];
-        function getCityElevationAt(x,z) {
-            let height = 0;
-            for (const p of cityPlatforms) {
-                if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) height = Math.max(height,p.height);
-            }
-            // 階段を廃止し、地面から高台まで連続したスロープにする
-            // Aサイト東側：z=-80（地面）からz=-66（高台）へ
-            if (x >= 88 && x <= 96 && z >= -80 && z <= -66) {
-                height = Math.max(height,2.8 * ((z + 80) / 14));
-            }
-            // Bサイト北側：z=-104（地面）からz=-118（高台）へ
-            if (x >= 100 && x <= 108 && z >= -118 && z <= -104) {
-                height = Math.max(height,3.2 * ((-z - 104) / 14));
-            }
-            // Bサイト西側：x=74（地面）からx=88（高台）へ
-            if (x >= 74 && x <= 88 && z >= -134 && z <= -125) {
-                height = Math.max(height,3.2 * ((x - 74) / 14));
-            }
-            // Bサイト東側：x=122（地面）からx=108（高台）へ
-            if (x >= 108 && x <= 122 && z >= -134 && z <= -125) {
-                height = Math.max(height,3.2 * ((122 - x) / 14));
-            }
-            // ミッド高架東側：x=118（地面）からx=104（高架）へ
-            if (x >= 104 && x <= 118 && z >= -108 && z <= -80) {
-                height = Math.max(height,3.2 * ((118 - x) / 14));
-            }
-            return height;
-        }
-        function getHillHeightAt(x,z) {
-            let height = 0;
-            for (const h of hillDefinitions) {
-                const nx = (x - h.x) / h.rx;
-                const nz = (z - h.z) / h.rz;
-                const r = Math.sqrt(nx * nx + nz * nz);
-                if (r < 1) {
-                    const localHeight = h.height * Math.pow(1 - r, 1.25);
-                    height = Math.max(height, localHeight);
-                }
-            }
-            return height;
-        }
-        function getGroundHeightAt(x,z) {
-            let height = Math.max(getHillHeightAt(x,z),getCityElevationAt(x,z));
-            for (const top of climbableCoverTops) {
-                if (x >= top.minX && x <= top.maxX && z >= top.minZ && z <= top.maxZ) {
-                    height = Math.max(height, top.height);
-                }
-            }
-            for (const ramp of coverAccessRamps) {
-                if (x >= ramp.minX && x <= ramp.maxX && z >= ramp.startZ && z <= ramp.endZ) {
-                    const t = (z - ramp.startZ) / (ramp.endZ - ramp.startZ);
-                    height = Math.max(height, ramp.baseY + ramp.height * t);
-                }
-            }
-            return height;
-        }
-        function addHill(x,z,rx,rz,height,mat=hillMat) {
-            const definition = {x,z,rx,rz,height};
-            hillDefinitions.push(definition);
-            const segments = 40;
-            const positions = [];
-            const indices = [];
-            for (let iz = 0; iz <= segments; iz++) {
-                for (let ix = 0; ix <= segments; ix++) {
-                    const nx = (ix / segments) * 2 - 1;
-                    const nz = (iz / segments) * 2 - 1;
-                    const r = Math.sqrt(nx * nx + nz * nz);
-                    const y = r < 1 ? height * Math.pow(1 - r, 1.25) : 0;
-                    positions.push(nx * rx, y, nz * rz);
-                }
-            }
-            for (let iz = 0; iz < segments; iz++) {
-                for (let ix = 0; ix < segments; ix++) {
-                    const a = iz * (segments + 1) + ix;
-                    const b = a + 1;
-                    const c = a + segments + 1;
-                    const d = c + 1;
-                    indices.push(a,c,b,b,c,d);
-                }
-            }
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
-            geometry.setIndex(indices);
-            geometry.computeVertexNormals();
-            const hill = new THREE.Mesh(geometry,mat);
-            hill.position.set(x,0,z);
-            scene.add(hill);
-        }
-        addHill(-105,-48,19,22,10);
-        addHill(-68,-72,22,25,13,hillTopMat);
-        addHill(-112,-105,24,21,11);
-        addHill(-62,-119,18,22,9,hillTopMat);
-        addHill(-18,-112,15,18,7);
-        addHill(-145,-55,18,25,9,hillTopMat);
-        addHill(-115,-145,22,18,8);
-        addHill(-55,-155,20,17,7,hillTopMat);
-
-        // 都会：箱形の簡易絵ではなく、窓・屋上設備付きの3Dビルを生成
-        addGroundZone(98,-92,150,140,0x555b60,0.03);
-        // 高低差のある歩行可能な地形メッシュ。中央連絡路は高架状、両サイトは緩い坂で上れる
-        function createCityElevationMesh() {
-            const nx=150, nz=140, minX=23, maxX=173, minZ=-162, maxZ=-22;
-            const positions=[], indices=[];
-            for(let iz=0;iz<=nz;iz++) for(let ix=0;ix<=nx;ix++) {
-                const x=minX+(maxX-minX)*ix/nx;
-                const z=minZ+(maxZ-minZ)*iz/nz;
-                positions.push(x,getCityElevationAt(x,z)+0.045,z);
-            }
-            for(let iz=0;iz<nz;iz++) for(let ix=0;ix<nx;ix++) {
-                const a=iz*(nx+1)+ix, b=a+1, c=a+nx+1, d=c+1;
-                indices.push(a,c,b,b,c,d);
-            }
-            const geometry=new THREE.BufferGeometry();
-            geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-            geometry.setIndex(indices); geometry.computeVertexNormals();
-            const material=new THREE.MeshStandardMaterial({color:0x626a70,roughness:0.96,side:THREE.DoubleSide});
-            const mesh=new THREE.Mesh(geometry,material);
-            mesh.receiveShadow=true; scene.add(mesh);
-        }
-        createCityElevationMesh();
-
-        // 都会マップの壁・高台で共通して使うマテリアル
-        const cityBoundaryMat = new THREE.MeshStandardMaterial({color:0x343b43,roughness:0.95});
-
-        // 高台の側面を物理的な壁で囲み、階段の入口だけを開ける
-        function addPlatformSideWall(cx,cz,w,d,h) {
-            const wall = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),cityBoundaryMat);
-            wall.position.set(cx,h/2,cz);
-            wall.castShadow = true;
-            wall.receiveShadow = true;
-            scene.add(wall);
-            colliders.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2,width:w,depth:d,height:h});
-        }
-        // Aサイト：南側のx=88〜96だけ階段入口として開放
-        addPlatformSideWall(87.6,-55,0.8,22,2.8);
-        addPlatformSideWall(108.4,-55,0.8,22,2.8);
-        addPlatformSideWall(98,-43.6,20,0.8,2.8);
-        addPlatformSideWall(102,-66.4,12,0.8,2.8);
-        // Bサイト：北側に加え、西・東の両側も階段入口を開放
-        // 西側の壁は階段幅（z=-134〜-125）を避けて前後に分割
-        addPlatformSideWall(87.6,-136.75,0.8,6.5,3.2);
-        addPlatformSideWall(87.6,-121.5,0.8,7,3.2);
-        // 東側も同じ位置に階段入口を設ける
-        addPlatformSideWall(108.4,-136.75,0.8,6.5,3.2);
-        addPlatformSideWall(108.4,-121.5,0.8,7,3.2);
-        // Bサイト南側の正面は坂を設けず、側面と同じ高さの壁で閉じる
-        addPlatformSideWall(98,-140.4,20,0.8,3.2);
-        addPlatformSideWall(94,-117.6,12,0.8,3.2);
-        // ミッド高架：東側の階段入口以外を壁で閉じる
-        addPlatformSideWall(91.6,-94,0.8,28,3.2);
-        addPlatformSideWall(98,-108.4,12,0.8,3.2);
-        addPlatformSideWall(98,-79.6,12,0.8,3.2);
-        // 他エリアの地形が視界に入らないよう、都会マップの外周を高い防音壁で囲う
-        function addCityBoundaryWall(x,z,w,d) {
-            const wall = new THREE.Mesh(new THREE.BoxGeometry(w,34,d),cityBoundaryMat);
-            wall.position.set(x,17,z);
-            wall.castShadow = true; wall.receiveShadow = true;
-            scene.add(wall);
-            colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,width:w,depth:d,height:34});
-        }
-        addCityBoundaryWall(23,-92,1.4,142);
-        addCityBoundaryWall(173,-92,1.4,142);
-        addCityBoundaryWall(98,-162,152,1.4);
-        addCityBoundaryWall(98,-22,152,1.4);
-        const cityRoadMat = new THREE.MeshStandardMaterial({color:0x30363b, roughness:0.95});
-        const roadLineMat = new THREE.MeshStandardMaterial({color:0xd9d2a0, roughness:0.9});
-        const glassMats = [
-            new THREE.MeshStandardMaterial({color:0x5e9db5, metalness:0.35, roughness:0.25, emissive:0x10232b}),
-            new THREE.MeshStandardMaterial({color:0x9bb9c4, metalness:0.25, roughness:0.3}),
-            new THREE.MeshStandardMaterial({color:0x344e63, metalness:0.45, roughness:0.22})
-        ];
-        const buildingMats = [
-            new THREE.MeshStandardMaterial({color:0x858d96, roughness:0.8}),
-            new THREE.MeshStandardMaterial({color:0xb3a99a, roughness:0.85}),
-            new THREE.MeshStandardMaterial({color:0x626d78, roughness:0.75}),
-            new THREE.MeshStandardMaterial({color:0x9caaa9, roughness:0.7})
-        ];
-        function createCityBuilding(x,z,w,d,h,index) {
-            const mat = buildingMats[index % buildingMats.length];
-            // 建物を中空にし、正面中央に入口を設ける
-            const wall = 0.65;
-            const doorW = Math.min(4.2, w * 0.34);
-            const doorH = 3.4;
-            function buildingWall(px,py,pz,bw,bh,bd) {
-                const part = new THREE.Mesh(new THREE.BoxGeometry(bw,bh,bd),mat);
-                part.position.set(px,py,pz);
-                part.castShadow = true;
-                part.receiveShadow = true;
-                scene.add(part);
-                colliders.push({minX:px-bw/2,maxX:px+bw/2,minZ:pz-bd/2,maxZ:pz+bd/2,width:bw,depth:bd,height:bh});
-            }
-            buildingWall(x-w/2+wall/2,h/2,z,wall,h,d);
-            buildingWall(x+w/2-wall/2,h/2,z,wall,h,d);
-            buildingWall(x,h/2,z+d/2-wall/2,w,h,wall);
-            const sideW = (w-doorW)/2;
-            buildingWall(x-w/2+sideW/2,h/2,z-d/2+wall/2,sideW,h,wall);
-            buildingWall(x+w/2-sideW/2,h/2,z-d/2+wall/2,sideW,h,wall);
-            // 入口上部の梁は見た目だけにし、プレイヤーの通行を妨げない
-            const lintelWall = new THREE.Mesh(new THREE.BoxGeometry(doorW,h-doorH,wall),mat);
-            lintelWall.position.set(x,doorH+(h-doorH)/2,z-d/2+wall/2);
-            lintelWall.castShadow = true;
-            lintelWall.receiveShadow = true;
-            scene.add(lintelWall);
-            const insideFloor = new THREE.Mesh(
-                new THREE.PlaneGeometry(w-wall*2,d-wall*2),
-                new THREE.MeshStandardMaterial({color:0x77736b,roughness:0.95,side:THREE.DoubleSide})
-            );
-            insideFloor.rotation.x=-Math.PI/2;
-            insideFloor.position.set(x,0.035,z);
-            scene.add(insideFloor);
-            const doorFrameMat = new THREE.MeshStandardMaterial({color:0x343b42,metalness:0.45,roughness:0.55});
-            for(const side of [-1,1]) {
-                const frame = new THREE.Mesh(new THREE.BoxGeometry(0.18,doorH,0.2),doorFrameMat);
-                frame.position.set(x+side*doorW/2,doorH/2,z-d/2);
-                scene.add(frame);
-            }
-            const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorW+0.18,0.18,0.2),doorFrameMat);
-            lintel.position.set(x,doorH,z-d/2);
-            scene.add(lintel);
-            const windowMat = glassMats[index % glassMats.length];
-            const rows = Math.max(3,Math.floor(h/3.2));
-            const colsFront = Math.max(2,Math.floor(w/2.4));
-            for(let row=1;row<rows;row++) {
-                const wy = row*(h/rows);
-                for(let col=0;col<colsFront;col++) {
-                    const wx = -w/2 + (col+0.5)*w/colsFront;
-                    for(const side of [-1,1]) {
-                        const win = new THREE.Mesh(new THREE.BoxGeometry(w/colsFront*0.52,1.05,0.07),windowMat);
-                        win.position.set(x+wx,wy,z+side*(d/2+0.045));
-                        scene.add(win);
-                    }
-                }
-            }
-            const colsSide = Math.max(2,Math.floor(d/2.4));
-            for(let row=1;row<rows;row++) {
-                const wy = row*(h/rows);
-                for(let col=0;col<colsSide;col++) {
-                    const wz = -d/2 + (col+0.5)*d/colsSide;
-                    for(const side of [-1,1]) {
-                        const win = new THREE.Mesh(new THREE.BoxGeometry(0.07,1.05,d/colsSide*0.52),windowMat);
-                        win.position.set(x+side*(w/2+0.045),wy,z+wz);
-                        scene.add(win);
-                    }
-                }
-            }
-            const roof = new THREE.Mesh(new THREE.BoxGeometry(w*0.72,0.8,d*0.72),new THREE.MeshStandardMaterial({color:0x454d55,roughness:0.9}));
-            roof.position.set(x,h+0.4,z);
-            scene.add(roof);
-            // 屋上の小さな設備
-            const unit = new THREE.Mesh(new THREE.BoxGeometry(w*0.18,1.6,d*0.18),metalMat);
-            unit.position.set(x-w*0.22,h+1.6,z);
-            scene.add(unit);
-        }
-        // 交差点と道路を残し、ビルの間を走り抜けられる配置
-        const roadX = new THREE.Mesh(new THREE.PlaneGeometry(12,140),cityRoadMat);
-        roadX.rotation.x=-Math.PI/2; roadX.position.set(98,0.04,-92); scene.add(roadX);
-        const roadZ = new THREE.Mesh(new THREE.PlaneGeometry(150,12),cityRoadMat);
-        roadZ.rotation.x=-Math.PI/2; roadZ.position.set(98,0.045,-92); scene.add(roadZ);
-        const roadMark = new THREE.Mesh(new THREE.PlaneGeometry(0.35,130),roadLineMat);
-        roadMark.rotation.x=-Math.PI/2; roadMark.position.set(98,0.06,-92); scene.add(roadMark);
-        const cityBuildings = [
-            [55,-53,15,15,24],[80,-53,18,16,38],[112,-53,20,16,29],[140,-53,14,16,20],
-            [55,-82,15,18,32],[112,-82,20,18,48],[140,-82,14,18,27],
-            [55,-115,16,16,20],[80,-115,18,16,34],[112,-115,20,16,27],[140,-115,14,16,42]
-        ];
-        cityBuildings.forEach((b,i)=>createCityBuilding(...b,i));
-        // 都会の外周にも高さや形の違うビルを追加して街区を広げる
-        const outerCityBuildings = [
-            [42,-92,12,14,18],[158,-92,15,18,31],
-            [42,-124,14,16,27],[78,-145,18,15,36],
-            [118,-145,17,16,24],[158,-128,13,16,22],
-            [158,-58,13,16,25],[78,-38,16,14,21]
-        ];
-        outerCityBuildings.forEach((b,i)=>createCityBuilding(...b,i+cityBuildings.length));
-        // VALORANT風のオリジナル3レーン構造：北側Aサイト・中央ミッド・南側Bサイト
-        // 低い遮蔽物は射線を切りつつ、左右から回り込める間隔を確保
-        const siteCoverMat = new THREE.MeshStandardMaterial({color:0x777f85, roughness:0.92});
-        const siteCrateMat = new THREE.MeshStandardMaterial({color:0x8a7258, roughness:0.95});
-        const tacticalCover = [
-            // Aサイト：北側の設置エリア
-            [88,-48,5.5,2.2,2.2,siteCoverMat],[108,-62,5.5,2.2,2.2,siteCoverMat],
-            [98,-55,3.2,2.8,3.2,siteCrateMat],
-            // ミッド：中央交差点の視線を遮る壁
-            [91,-91,2.0,2.4,7.5,siteCoverMat],[105,-93,2.0,2.4,7.5,siteCoverMat],
-            // Bサイト：南側の広場とコンテナ
-            [88,-123,5.5,2.2,2.2,siteCoverMat],[108,-137,5.5,2.2,2.2,siteCoverMat],
-            [98,-130,3.5,2.8,3.5,siteCrateMat],
-            // 左右ルートの小さな遮蔽物
-            [61,-75,4.5,2.0,2.0,siteCrateMat],[135,-108,4.5,2.0,2.0,siteCrateMat]
-        ];
-        function addCityCoverBox(x,z,w,h,d,mat) {
-            const baseY = getGroundHeightAt(x,z);
-            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
-            mesh.position.set(x,baseY+h/2,z);
-            mesh.castShadow = true; mesh.receiveShadow = true;
-            mesh.userData.blocksShots = true;
+        function addBox(x,z,w,h,d,mat,isInterior=false) {
+            const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+            mesh.position.set(x,h/2,z);
+            mesh.castShadow=true; mesh.receiveShadow=true;
+            mesh.userData.blocksShots=true;
             scene.add(mesh);
-            colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:baseY,width:w,depth:d,height:h});
+            if(!isInterior) colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,width:w,depth:d,height:h});
+            return mesh;
+        }
 
-            // 木製コンテナの上面だけを歩行可能な床として登録（登りスロープは設置しない）
-            if (mat === siteCrateMat) {
-                climbableCoverTops.push({
-                    minX:x-w/2, maxX:x+w/2,
-                    minZ:z-d/2, maxZ:z+d/2,
-                    height:baseY+h
-                });
+        // コンテナの溝・角金具を付けた見た目。衝突判定は本体の箱に統一。
+        function addShippingContainer(x,z,w=12,h=2.8,d=3,color=0x3f7188) {
+            const bodyMat=new THREE.MeshStandardMaterial({color,metalness:0.38,roughness:0.72});
+            addBox(x,z,w,h,d,bodyMat);
+            const ribMat=new THREE.MeshStandardMaterial({color:0x263c49,metalness:0.55,roughness:0.55});
+            const ribCount=Math.max(5,Math.floor(w/1.5));
+            for(let i=0;i<=ribCount;i++) {
+                const rib=new THREE.Mesh(new THREE.BoxGeometry(0.09,h-0.16,d+0.035),ribMat);
+                rib.position.set(x-w/2+0.12+(w-0.24)*i/ribCount,h/2,z);
+                scene.add(rib);
+            }
+            const cornerMat=new THREE.MeshStandardMaterial({color:0xb7bdc0,metalness:0.75,roughness:0.35});
+            for(const sx of [-1,1]) for(const sz of [-1,1]) {
+                const corner=new THREE.Mesh(new THREE.BoxGeometry(0.22,h,0.22),cornerMat);
+                corner.position.set(x+sx*(w/2-0.12),h/2,z+sz*(d/2-0.1));
+                scene.add(corner);
             }
         }
-        for (const [x,z,w,h,d,mat] of tacticalCover) addCityCoverBox(x,z,w,h,d,mat);
-        // 広場の射線を分断する追加コンテナ。左右に抜け道を残し、遮蔽物の間を移動できる配置
-        const extraCityCover = [
-            [76,-45,5.5,2.8,2.4,siteCrateMat],[120,-45,5.5,2.8,2.4,siteCrateMat],
-            [68,-61,3.2,2.2,5.8,siteCoverMat],[128,-64,3.2,2.2,5.8,siteCoverMat],
-            [83,-77,4.8,2.6,2.2,siteCrateMat],[115,-82,4.8,2.6,2.2,siteCrateMat],
-            [77,-101,5.8,2.8,2.4,siteCrateMat],[119,-101,5.8,2.8,2.4,siteCrateMat],
-            [67,-117,3.0,2.2,5.5,siteCoverMat],[129,-121,3.0,2.2,5.5,siteCoverMat],
-            [84,-143,5.5,2.8,2.4,siteCrateMat],[116,-145,5.5,2.8,2.4,siteCrateMat]
+
+        // 左右のルートと中央の抜け道を残した、低い遮蔽物中心の配置
+        const containerLayout = [
+            [48,-48,12,3,0x3f7188],[76,-48,12,3,0x9a633e],[120,-48,12,3,0x3f7188],[148,-48,12,3,0x9a633e],
+            [60,-67,10,3,0x6d8050],[88,-67,12,3,0x3f7188],[108,-67,12,3,0x9a633e],[136,-67,10,3,0x6d8050],
+            [43,-88,14,3,0x9a633e],[70,-88,10,3,0x3f7188],[126,-88,10,3,0x6d8050],[153,-88,14,3,0x3f7188],
+            [56,-108,12,3,0x6d8050],[84,-108,10,3,0x9a633e],[112,-108,10,3,0x3f7188],[140,-108,12,3,0x9a633e],
+            [48,-130,12,3,0x3f7188],[76,-130,12,3,0x6d8050],[120,-130,12,3,0x9a633e],[148,-130,12,3,0x3f7188],
+            [98,-39,3,12,0x6d8050],[98,-145,3,12,0x9a633e],
+            [34,-99,3,12,0x9a633e],[162,-99,3,12,0x6d8050]
         ];
-        for (const [x,z,w,h,d,mat] of extraCityCover) addCityCoverBox(x,z,w,h,d,mat);
+        for(const [x,z,w,d,color] of containerLayout) {
+            const horizontal=w>=d;
+            addShippingContainer(x,z,horizontal?w:d,2.8,horizontal?d:w,color);
+        }
+
+        // 小型の木箱を追加して、コンテナの間に細かな遮蔽物を作る
+        const crateMat=new THREE.MeshStandardMaterial({color:0x8a7258,roughness:0.95});
+        const crateLayout=[
+            [60,-55,3,2.0,3],[136,-55,3,2.0,3],[98,-78,3,2.0,3],
+            [52,-98,3,2.0,3],[144,-98,3,2.0,3],[98,-119,3,2.0,3],
+            [80,-145,3,2.0,3],[116,-39,3,2.0,3]
+        ];
+        for(const [x,z,w,h,d] of crateLayout) addBox(x,z,w,h,d,crateMat);
+
+        // アリーナ外周。プレイヤーとCPUがマップ外へ出ないようにする。
+        const boundaryMat=new THREE.MeshStandardMaterial({color:0x303940,roughness:0.9});
+        addBox(98,-163,154,5,2,boundaryMat);
+        addBox(98,-21,154,5,2,boundaryMat);
+        addBox(21,-92,2,5,142,boundaryMat);
+        addBox(175,-92,2,5,142,boundaryMat);
 
         function createDummy(x, z) {
             const dummyGroup = new THREE.Group();
