@@ -43,11 +43,6 @@
         }
         #start-screen #mode-options,
         #start-screen #control-options,
-        #start-screen #weapon-select-options {
-            position: relative;
-            z-index: 2147483646;
-            pointer-events: auto !important;
-        }
         #start-panel {
             width: min(520px, 100%); padding: 36px 28px;
             border: 1px solid rgba(255,255,255,.24); border-radius: 18px;
@@ -218,6 +213,15 @@
             align-items:center; justify-content:center; padding:20px; box-sizing:border-box;
             background:rgba(0,0,0,.68); color:#fff; pointer-events:auto;
         }
+        #buy-overlay { position:fixed; inset:0; z-index:1200; display:none; align-items:center; justify-content:center; padding:16px; box-sizing:border-box; background:rgba(0,0,0,.82); color:#fff; pointer-events:auto; }
+        #buy-panel { width:min(440px,100%); max-height:90vh; overflow-y:auto; padding:22px; box-sizing:border-box; border:1px solid rgba(100,210,255,.55); border-radius:16px; background:rgba(8,20,34,.98); text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+        #buy-panel h2 { margin:0 0 8px; font-size:24px; }
+        #buy-round-info,#buy-status,#buy-countdown { color:#b9d6e8; font-size:13px; }
+        #buy-credits { margin:14px 0; color:#ffe08a; font-size:22px; font-weight:900; }
+        #buy-weapon-list { display:grid; grid-template-columns:1fr; gap:9px; }
+        .buy-weapon { display:flex; justify-content:space-between; gap:12px; padding:13px 15px; border:1px solid #55758b; border-radius:9px; background:#17334a; color:#fff; font-size:15px; font-weight:800; cursor:pointer; }
+        .buy-weapon:disabled { opacity:.45; cursor:not-allowed; }
+        #buy-start-button { width:100%; margin-top:10px; padding:14px; border:0; border-radius:9px; background:#168b56; color:#fff; font-size:17px; font-weight:900; cursor:pointer; }
         #pause-panel {
             width:min(320px,100%); padding:26px 22px; box-sizing:border-box;
             text-align:center; border:1px solid rgba(255,255,255,.3);
@@ -228,10 +232,6 @@
         #pause-resume {
             width:100%; padding:12px; border:0; border-radius:9px;
             background:#23864b; color:#fff; font-size:16px; font-weight:800;
-        }
-        #pause-reset {
-            width:100%; margin-top:10px; padding:12px; border:1px solid rgba(255,255,255,.2);
-            border-radius:9px; background:#a83232; color:#fff; font-size:15px; font-weight:800;
         }
         #dummy-retaliation-toggle {
             width:100%; margin:0 0 10px; padding:11px; border:1px solid rgba(255,255,255,.25);
@@ -723,12 +723,6 @@
             }
         }
 
-        #weapon-select-title { margin: 18px 0 6px; color: #dff5ff; font-size: 17px; }
-        #weapon-select-help { margin: 0 0 10px; color: #9fb5c4; font-size: 12px; }
-        #weapon-select-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:min(340px,100%); margin:0 auto 8px; }
-        .weapon-option { min-height:44px; border:1px solid #60798b; border-radius:9px; background:#172635; color:#eaf6ff; font-size:13px; font-weight:700; cursor:pointer; touch-action:manipulation; }
-        .weapon-option.selected { border:2px solid #35d68a; background:rgba(20,130,85,.32); box-shadow:0 0 10px rgba(53,214,138,.18); }
-        #weapon-select-status { min-height:18px; margin:0 0 14px; color:#8de8ba; font-size:12px; }
         #aim-toggle, #ads-button { width:clamp(58px, 9vmin, 82px); height:clamp(58px, 9vmin, 82px); padding:5px !important; border-radius:50% !important; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.15; font-size:clamp(9px,1.5vmin,12px) !important; box-sizing:border-box; }
         html.mobile-layout #weapon-swap-button {
             position:fixed !important; top:auto !important; bottom:calc(var(--hud-small) * 2 + 3 * var(--hud-edge)) !important;
@@ -745,7 +739,7 @@
         <div id="start-panel">
             <h1 id="start-title">FPS ARENA</h1>
             <p id="start-subtitle">TACTICAL COMBAT</p>
-            <p id="start-description">ゲームモードを選んでから、出現エリアや武器を設定しよう。</p>
+            <p id="start-description">ゲームモードと操作方法を選んでゲームを開始しよう。ピストルは最初から持っているよ。</p>
             <h2 id="mode-title">GAME MODE</h2>
             <div id="mode-options" role="group" aria-label="ゲームモード">
                 <button class="mode-option selected" type="button" data-mode="standard" aria-pressed="true">⚔️ 通常戦闘</button>
@@ -766,15 +760,6 @@
                 <button class="control-option" type="button" data-control="screen" aria-pressed="false">📱 画面で操作</button>
             </div>
             <p id="control-status" aria-live="polite">選択中：PCで操作</p>
-            <h2 id="weapon-select-title">WEAPON LOADOUT</h2>
-            <p id="weapon-select-help">使用する武器を2つ選んでね（初期選択：ピストル・ライフル）</p>
-            <div id="weapon-select-options" role="group" aria-label="使用する武器を2つ選択">
-                <button class="weapon-option selected" type="button" data-weapon="pistol" aria-pressed="true">🔫 ピストル</button>
-                <button class="weapon-option selected" type="button" data-weapon="rifle" aria-pressed="true">🎯 ライフル</button>
-                <button class="weapon-option" type="button" data-weapon="sniper" aria-pressed="false">🔭 スナイパー</button>
-                <button class="weapon-option" type="button" data-weapon="shotgun" aria-pressed="false">💥 ショットガン</button>
-            </div>
-            <p id="weapon-select-status" aria-live="polite">選択中：ピストル・ライフル（2/2）</p>
             <button id="start-button" type="button">GAME START</button>
             <button id="online-open-button" type="button">🌐 オンライン対戦</button>
             <section id="online-panel" aria-label="オンライン対戦">
@@ -792,12 +777,27 @@
         </div>
     </div>
 
+    <div id="buy-overlay" role="dialog" aria-modal="true" aria-labelledby="buy-title">
+        <div id="buy-panel">
+            <h2 id="buy-title">武器購入フェーズ</h2>
+            <p id="buy-round-info">ラウンド開始前に武器を購入しよう</p>
+            <p id="buy-credits">所持金：800</p>
+            <div id="buy-weapon-list">
+                <button class="buy-weapon" data-buy-weapon="rifle" type="button">ライフル <span>2900</span></button>
+                <button class="buy-weapon" data-buy-weapon="shotgun" type="button">ショットガン <span>1800</span></button>
+                <button class="buy-weapon" data-buy-weapon="sniper" type="button">スナイパー <span>4200</span></button>
+            </div>
+            <p id="buy-status" aria-live="polite">ピストルは初期装備です</p>
+            <p id="buy-countdown">購入時間：20秒</p>
+            <button id="buy-start-button" type="button">戦闘開始</button>
+        </div>
+    </div>
+
     <div id="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <div id="pause-panel">
             <h2 id="pause-title">PAUSED</h2>
             <p id="pause-message" aria-live="polite"></p>
             <button id="pause-resume" type="button">ゲームに戻る</button>
-            <button id="pause-reset" type="button">リセット（死亡して復帰）</button>
             <button id="pause-to-title" type="button">スタート画面に戻る</button>
         </div>
     </div>
@@ -1260,36 +1260,12 @@
         };
 
         const WEAPON_NAMES = { pistol: 'ピストル', rifle: 'ライフル', sniper: 'スナイパー', shotgun: 'ショットガン' };
-        let selectedWeapons = ['pistol', 'rifle'];
-        let currentWeapon = selectedWeapons[0];
+        const WEAPON_PRICES = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
+        let ownedWeapons = new Set(['pistol']);
+        let credits = 800;
+        let currentWeapon = 'pistol';
         let ammo = weapons[currentWeapon].maxAmmo;
-        // 武器ごとに残弾数を保存し、切り替えても弾を補充しない
         const ammoByWeapon = Object.fromEntries(Object.entries(weapons).map(([id, data]) => [id, data.maxAmmo]));
-        const weaponOptionButtons = [...document.querySelectorAll('.weapon-option')];
-        const weaponSelectStatus = document.getElementById('weapon-select-status');
-        function updateWeaponSelectionUI() {
-            weaponOptionButtons.forEach(button => {
-                const selected = selectedWeapons.includes(button.dataset.weapon);
-                button.classList.toggle('selected', selected);
-                button.setAttribute('aria-pressed', String(selected));
-            });
-            weaponSelectStatus.textContent = '選択中：' + selectedWeapons.map(id => WEAPON_NAMES[id]).join('・') + '（' + selectedWeapons.length + '/2）';
-        }
-        weaponOptionButtons.forEach(button => button.addEventListener('click', () => {
-            const id = button.dataset.weapon;
-            if (selectedWeapons.includes(id)) {
-                if (selectedWeapons.length === 1) return;
-                selectedWeapons = selectedWeapons.filter(item => item !== id);
-            } else {
-                if (selectedWeapons.length >= 2) {
-                    weaponSelectStatus.textContent = '武器は2つまでだよ。先に選択を外してね。';
-                    return;
-                }
-                selectedWeapons.push(id);
-            }
-            updateWeaponSelectionUI();
-        }));
-        updateWeaponSelectionUI();
         let isAiming = false;
         const adsButton = document.getElementById('ads-button');
         const scopeOverlay = document.getElementById('scope-overlay');
@@ -1807,7 +1783,7 @@
         }
 
         function shoot() {
-            if (isPaused || roundTransition || (roundModeActive && !playerRoundAlive)) return;
+            if (isPaused || roundTransition || buyPhaseActive || (roundModeActive && !playerRoundAlive)) return;
             const weapon = weapons[currentWeapon];
             if ((!trainingMode && ammo <= 0) || isReloading) return;
             const now = Date.now() / 1000;
@@ -1942,24 +1918,24 @@
             }
         }
 
-        function swapWeapon() {
-            const weaponList = selectedWeapons;
-            if (weaponList.length !== 2) return;
-            const currentIndex = weaponList.indexOf(currentWeapon);
+        function equipWeapon(id) {
+            if (!ownedWeapons.has(id) || !weapons[id]) return false;
             ammoByWeapon[currentWeapon] = ammo;
-            currentWeapon = weaponList[(currentIndex + 1) % weaponList.length];
+            currentWeapon = id;
             ammo = ammoByWeapon[currentWeapon] ?? weapons[currentWeapon].maxAmmo;
-            isReloading = false;
-            isFiring = false;
-            reloadUI.style.display = 'none';
-            gunGroup.position.y = 0;
-            gunGroup.position.z = 0;
-
+            isReloading = false; isFiring = false; reloadUI.style.display = 'none';
+            gunGroup.position.y = 0; gunGroup.position.z = 0;
             updateShotgunReticle();
-            document.getElementById('weapon-display').innerText = currentWeapon.toUpperCase();
+            document.getElementById('weapon-display').innerText = WEAPON_NAMES[currentWeapon].toUpperCase();
             document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
-            createGunModel(currentWeapon);
-            setAiming(false);
+            createGunModel(currentWeapon); setAiming(false);
+            return true;
+        }
+        function swapWeapon() {
+            const weaponList = [...ownedWeapons];
+            if (weaponList.length < 2) return;
+            const currentIndex = weaponList.indexOf(currentWeapon);
+            equipWeapon(weaponList[(currentIndex + 1) % weaponList.length]);
         }
 
         function startReload() {
@@ -2361,6 +2337,54 @@
         const roundHud = document.getElementById('round-hud');
         const roundBanner = document.getElementById('round-banner');
         const pauseOverlay = document.getElementById('pause-overlay');
+        const buyOverlay = document.getElementById('buy-overlay');
+        let buyPhaseActive = false;
+        let buyCountdown = 20;
+        let buyCountdownInterval = null;
+        function updateBuyShopUI() {
+            document.getElementById('buy-credits').textContent = '所持金：' + credits.toLocaleString('ja-JP');
+            document.querySelectorAll('.buy-weapon').forEach(button => {
+                const id = button.dataset.buyWeapon;
+                const owned = ownedWeapons.has(id);
+                const affordable = credits >= WEAPON_PRICES[id];
+                button.disabled = owned || !affordable;
+                button.innerHTML = WEAPON_NAMES[id] + ' <span>' + (owned ? '所持済み' : WEAPON_PRICES[id].toLocaleString('ja-JP') + ' credits') + '</span>';
+            });
+        }
+        function purchaseWeapon(id) {
+            if (!buyPhaseActive || ownedWeapons.has(id)) return;
+            const price = WEAPON_PRICES[id];
+            if (credits < price) { document.getElementById('buy-status').textContent = 'お金が足りません'; return; }
+            credits -= price; ownedWeapons.add(id); ammoByWeapon[id] = weapons[id].maxAmmo;
+            equipWeapon(id);
+            document.getElementById('buy-status').textContent = WEAPON_NAMES[id] + 'を購入しました！';
+            updateBuyShopUI();
+        }
+        function finishBuyPhase() {
+            if (!buyPhaseActive) return;
+            buyPhaseActive = false; buyOverlay.style.display = 'none';
+            if (buyCountdownInterval) clearInterval(buyCountdownInterval);
+            buyCountdownInterval = null;
+            if (selectedControlMode === 'pc' && document.body.requestPointerLock) document.body.requestPointerLock();
+        }
+        function openBuyPhase() {
+            if (!roundModeActive) return;
+            buyPhaseActive = true; buyCountdown = 20; clearInputState();
+            if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+            document.getElementById('buy-round-info').textContent = 'ROUND ' + roundNumber + '：武器を購入して準備しよう';
+            document.getElementById('buy-status').textContent = 'ピストルは初期装備です';
+            document.getElementById('buy-countdown').textContent = '購入時間：20秒';
+            buyOverlay.style.display = 'flex'; updateBuyShopUI();
+            if (buyCountdownInterval) clearInterval(buyCountdownInterval);
+            buyCountdownInterval = setInterval(() => {
+                if (!buyPhaseActive) return;
+                buyCountdown--;
+                document.getElementById('buy-countdown').textContent = '購入時間：' + buyCountdown + '秒';
+                if (buyCountdown <= 0) finishBuyPhase();
+            }, 1000);
+        }
+        document.querySelectorAll('.buy-weapon').forEach(button => button.addEventListener('click', () => purchaseWeapon(button.dataset.buyWeapon)));
+        document.getElementById('buy-start-button').addEventListener('click', finishBuyPhase);
 
         function oppositeTeam(team) { return team === 'attackers' ? 'defenders' : 'attackers'; }
         function updateRoundHud() {
@@ -2433,7 +2457,7 @@
                 dummy.attackTimer=1.1+Math.random()*1.2; dummy.attackPose=0; dummy.shootPoseTimer=0;
                 dummy.group.rotation.set(0,Math.random()*Math.PI*2,0);
             }
-            for(const id of selectedWeapons) ammoByWeapon[id]=weapons[id].maxAmmo;
+            for(const id of ownedWeapons) ammoByWeapon[id]=weapons[id].maxAmmo;
             ammo=ammoByWeapon[currentWeapon]??weapons[currentWeapon].maxAmmo;
             isReloading=false; isFiring=false; reloadUI.style.display='none';
             document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
@@ -2455,6 +2479,10 @@
             assignRoundTeams();
             roundHud.style.display='block';
             resetRoundActors();
+            credits = 800; ownedWeapons = new Set(['pistol']); currentWeapon = 'pistol'; ammo = weapons.pistol.maxAmmo;
+            ammoByWeapon.pistol = weapons.pistol.maxAmmo;
+            createGunModel('pistol'); updateShotgunReticle();
+            openBuyPhase();
         }
         function handlePlayerRoundDeath() {
             if(!roundModeActive||!playerRoundAlive) return;
@@ -2468,9 +2496,11 @@
             const enemyAlive=dummies.filter(d=>d.isAlive&&d.team!==playerTeam).length;
             if(friendlyAlive>0&&enemyAlive>0) return;
             const winner=friendlyAlive>0?playerTeam:oppositeTeam(playerTeam);
+            const roundWon = winner === playerTeam;
+            credits += roundWon ? 3000 : 1900;
             if(winner==='attackers') attackScore++; else defenseScore++;
             roundTransition=true; clearInputState();
-            roundBanner.textContent=winner===playerTeam?'ROUND WIN！':'ROUND LOST';
+            roundBanner.textContent=(roundWon?'ROUND WIN！':'ROUND LOST')+'\n+'+(roundWon?3000:1900)+' credits';
             if(!overtimeActive&&attackScore===6&&defenseScore===6) {
                 overtimeActive=true; overtimeLastWinner=null; overtimeWinStreak=0;
             } else if(overtimeActive) {
@@ -2499,6 +2529,7 @@
                 if(overtimeActive||roundNumber===6) playerTeam=oppositeTeam(playerTeam);
                 roundNumber++;
                 resetRoundActors();
+                openBuyPhase();
             },2400);
         }
 
@@ -2528,36 +2559,10 @@
             document.getElementById('role-skill-button').style.display = 'none';
             document.getElementById('pause-open-button').style.display = 'none';
             document.getElementById('you-died-overlay').style.display = 'none';
+            buyPhaseActive = false; buyOverlay.style.display = 'none';
+            if (buyCountdownInterval) clearInterval(buyCountdownInterval);
             if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
         });
-        document.getElementById('pause-reset').addEventListener('click', () => {
-            if (!gameStarted || !isPaused) return;
-            const resetButton = document.getElementById('pause-reset');
-            const deathOverlay = document.getElementById('you-died-overlay');
-            resetButton.disabled = true;
-            resetButton.textContent = '復帰中...';
-            playerHP = 0;
-            updatePlayerHealthUI();
-            clearInputState();
-            // 状態も解除してからポーズ画面を閉じ、YOU DIEDを表示
-            setPaused(false);
-            pauseOverlay.style.display = 'none';
-            deathOverlay.style.display = 'flex';
-            if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
-            if (roundModeActive) {
-                handlePlayerRoundDeath();
-                resetButton.disabled = false;
-                resetButton.textContent = 'リセット（死亡して復帰）';
-                return;
-            }
-            setTimeout(() => {
-                respawnPlayer(true);
-                deathOverlay.style.display = 'none';
-                resetButton.disabled = false;
-                resetButton.textContent = 'リセット（死亡して復帰）';
-            }, 1400);
-        });
-
         function applyControlMode() {
             const screenMode = selectedControlMode === 'screen';
             ['joystick-container','fire-button','jump-button','weapon-swap-button','reload-button','aim-toggle','ads-button'].forEach(id => {
@@ -2617,7 +2622,7 @@
             roleSkillNotice._hideTimer = setTimeout(() => { roleSkillNotice.style.display = 'none'; }, 2200);
         }
         function activateRoleSkill() {
-            if (!gameStarted || isPaused || roundTransition || playerDeathPending || roleSkillCooldown > 0) return;
+            if (!gameStarted || isPaused || roundTransition || buyPhaseActive || playerDeathPending || roleSkillCooldown > 0) return;
             const def = roleDefinitions[selectedRole];
             if (selectedRole === 'duelist') {
                 // 瞬間移動ではなく、前方へ弧を描いて飛び込む短いジャンプダッシュ
@@ -2731,16 +2736,13 @@
         });
         document.getElementById('start-button').addEventListener('click', () => {
             if (gameStarted) return;
-            if (selectedWeapons.length !== 2) {
-                weaponSelectStatus.textContent = 'ゲーム開始前に武器を2つ選んでね。';
-                return;
-            }
             trainingMode = selectedGameMode === 'training';
             document.body.classList.toggle('training-mode', trainingMode);
             trainingShots = 0; trainingHits = 0;
             document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
-            currentWeapon = selectedWeapons[0];
-            selectedWeapons.forEach(id => { ammoByWeapon[id] = weapons[id].maxAmmo; });
+            currentWeapon = 'pistol';
+            ownedWeapons = new Set(['pistol']); credits = 800;
+            ammoByWeapon.pistol = weapons.pistol.maxAmmo;
             ammo = ammoByWeapon[currentWeapon];
             document.getElementById('weapon-display').innerText = currentWeapon.toUpperCase();
             document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
@@ -2782,7 +2784,7 @@
         let minimapUpdateTimer = 0;
         function animate() {
             requestAnimationFrame(animate);
-            if (!gameStarted || isPaused || roundTransition) {
+            if (!gameStarted || isPaused || roundTransition || buyPhaseActive) {
                 camera.position.copy(playerPos);
                 camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
                 renderer.render(scene, camera);
