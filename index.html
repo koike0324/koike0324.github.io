@@ -928,6 +928,20 @@
             left: auto !important;
         }
 
+        /* 最終優先：覗くボタンを中段の中央寄りに固定 */
+        html.mobile-layout #ads-button {
+            position: fixed !important;
+            top: auto !important;
+            right: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap)) !important;
+            bottom: calc(var(--hud-edge) + var(--hud-small) + var(--hud-control-gap)) !important;
+            left: auto !important;
+            width: var(--hud-aim) !important;
+            height: var(--hud-aim) !important;
+            min-width: var(--hud-aim) !important;
+            border-radius: 50% !important;
+            z-index: 60 !important;
+        }
+
     </style>
 </head>
 <body>
