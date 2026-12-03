@@ -2734,14 +2734,35 @@
                 '　攻撃 ' + attackScore + ' - ' + defenseScore + ' 防衛　｜　あなた：' + sideName;
         }
         function getCpuSpawnPosition(usedPositions) {
-            for (let attempt = 0; attempt < 120; attempt++) {
-                const p = findOpenPosition(2.2);
-                const playerDistance = Math.hypot(p.x-playerPos.x,p.z-playerPos.z);
-                if (playerDistance < 12 || playerDistance > 42) continue;
-                if (usedPositions.some(q => Math.hypot(p.x-q.x,p.z-q.z) < 7)) continue;
-                return p;
+            // CPUは建物・高台・スロープの中ではなく、都会エリアの平らな地面に配置する
+            const candidates = [];
+            const spacing = usedPositions.length >= 3 ? 5.2 : 6.0;
+            for (let z = WORLD_BOUNDS.minZ + 3; z <= WORLD_BOUNDS.maxZ - 3; z += 2) {
+                for (let x = WORLD_BOUNDS.minX + 3; x <= WORLD_BOUNDS.maxX - 3; x += 2) {
+                    const groundY = getGroundHeightAt(x,z);
+                    if (groundY > 0.08) continue;
+                    if (checkCollision(x,z,0.7,groundY,groundY+2.4)) continue;
+                    const playerDistance = Math.hypot(x-playerPos.x,z-playerPos.z);
+                    if (playerDistance < 12 || playerDistance > 42) continue;
+                    if (usedPositions.some(q => Math.hypot(x-q.x,z-q.z) < spacing)) continue;
+                    candidates.push({x,z});
+                }
             }
-            return findAreaCenterSpawn('city',2);
+            if (candidates.length) return candidates[Math.floor(Math.random()*candidates.length)];
+
+            // 近い範囲に空きが少ない場合は、CPU同士の間隔だけ少し緩めて安全な平地を再検索
+            for (let z = WORLD_BOUNDS.minZ + 3; z <= WORLD_BOUNDS.maxZ - 3; z += 2) {
+                for (let x = WORLD_BOUNDS.minX + 3; x <= WORLD_BOUNDS.maxX - 3; x += 2) {
+                    const groundY = getGroundHeightAt(x,z);
+                    if (groundY > 0.08 || checkCollision(x,z,0.7,groundY,groundY+2.4)) continue;
+                    const playerDistance = Math.hypot(x-playerPos.x,z-playerPos.z);
+                    if (playerDistance < 8 || playerDistance > 48) continue;
+                    if (usedPositions.some(q => Math.hypot(x-q.x,z-q.z) < 3.8)) continue;
+                    return {x,z};
+                }
+            }
+            // 安全地点が見つからない場合に、マップ外や建物内部へ出すことを防ぐ
+            return {x:98,z:-145};
         }
         function assignRoundTeams() {
             for (let i=0;i<dummies.length;i++) {
