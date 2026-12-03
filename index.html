@@ -2117,7 +2117,20 @@
                     if (aimingAtPlayer) {
                         dummy.attackTimer -= delta;
                         if (dummy.attackTimer <= 0) {
-                            if (hasDummyLineOfSight(dummy, targetDummy) && Math.random() < 0.6) {
+                            // 銃口から狙った位置へ弾道を表示。照準のズレで外れることもある。
+                            const muzzle = dummy.group.localToWorld(new THREE.Vector3(0.42, 1.5, 0.78));
+                            const targetCenter = targetDummy
+                                ? new THREE.Vector3(targetDummy.group.position.x, targetDummy.group.position.y + 1.35, targetDummy.group.position.z)
+                                : new THREE.Vector3(playerPos.x, playerPos.y - 0.72, playerPos.z);
+                            // 距離にかかわらず少し照準が散るため、全弾命中しない。
+                            const spreadX = (Math.random() - 0.5) * 1.35;
+                            const spreadY = (Math.random() - 0.5) * 0.95;
+                            const aimPoint = targetCenter.clone().add(new THREE.Vector3(spreadX, spreadY, 0));
+                            const hasSight = hasDummyLineOfSight(dummy, targetDummy);
+                            createBulletTrail(muzzle, aimPoint, 0xff6655);
+                            const missDistance = aimPoint.distanceTo(targetCenter);
+                            const shotHits = hasSight && missDistance <= (targetDummy ? 0.48 : 0.52);
+                            if (shotHits) {
                                 if (targetIsPlayer) {
                                     playerHP = Math.max(0, playerHP - 13);
                                     updatePlayerHealthUI();
