@@ -736,8 +736,7 @@
             --hud-aim: clamp(46px, 8vmin, 58px);
             --hud-control-gap: clamp(5px, 1vmin, 9px);
         }
-        @media (max-width: 700px) {
-            html.mobile-layout #role-skill-button {
+        html.mobile-layout #role-skill-button {
                 position: fixed !important;
                 text-align: center !important;
                 width: var(--hud-small) !important;
@@ -777,10 +776,9 @@
                 right: var(--hud-edge) !important;
                 left: auto !important;
             }
-            html.mobile-layout #aim-toggle {
-                right: calc(var(--hud-edge) + var(--hud-aim) + var(--hud-control-gap)) !important;
-                left: auto !important;
-            }
+        html.mobile-layout #aim-toggle {
+            right: calc(var(--hud-edge) + var(--hud-aim) + var(--hud-control-gap)) !important;
+            left: auto !important;
         }
 
     </style>
