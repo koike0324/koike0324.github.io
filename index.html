@@ -54,7 +54,8 @@
         #start-subtitle { margin: 0 0 24px; color: #a9c8d8; font-size: 14px; letter-spacing: 3px; }
         #start-description { margin: 0 auto 18px; color: #d5e0e8; line-height: 1.8; font-size: 14px; }
         #mode-title { margin:18px 0 10px; color:#c8dce9; font-size:13px; letter-spacing:1.5px; }
-        #mode-options, #combat-mode-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:0 auto 12px; }
+        #mode-options, #combat-mode-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:9px; margin:0 auto 12px; }
+        #start-screen [hidden] { display:none !important; }
         .mode-option { min-height:48px; padding:10px 8px; border:1px solid rgba(255,255,255,.25); border-radius:9px; background:rgba(255,255,255,.07); color:#eaf5fb; font-size:14px; font-weight:700; cursor:pointer; touch-action:manipulation; }
         .mode-option.selected { border-color:#45c7ff; background:rgba(25,145,205,.32); box-shadow:inset 0 0 0 1px #45c7ff,0 0 14px rgba(40,170,230,.18); }
         #mode-status { min-height:18px; margin:0 0 12px; color:#9edfff; font-size:12px; }
@@ -962,9 +963,10 @@
             <p id="start-subtitle">TACTICAL COMBAT</p>
             <p id="start-description">ゲームモードと操作方法を選んでゲームを開始しよう。ピストルは最初から持っているよ。</p>
             <h2 id="mode-title">GAME MODE</h2>
-            <div id="mode-options" role="group" aria-label="ゲームモード">
-                <button class="mode-option selected" type="button" data-mode="standard" aria-pressed="true">⚔️ 通常戦闘</button>
-                <button class="mode-option" type="button" data-mode="training" aria-pressed="false">🎯 射撃訓練場</button>
+            <div id="mode-options" role="group" aria-label="プレイ方法">
+                <button class="mode-option" type="button" data-mode="standard" aria-pressed="false">⚔️ 通常戦闘</button>
+                <button class="mode-option" type="button" data-mode="online" aria-pressed="false">🌐 オンライン戦</button>
+                <button class="mode-option" type="button" data-mode="training" aria-pressed="false">🎯 戦闘訓練</button>
             </div>
             <p id="mode-status" aria-live="polite">最初にプレイ方法を選んでください</p>
             <section id="combat-mode-step" hidden>
@@ -3050,6 +3052,8 @@
         const roleStep = document.getElementById('role-step');
         const startButton = document.getElementById('start-button');
         const startBackButton = document.getElementById('start-back-button');
+        const onlinePanel = document.getElementById('online-panel');
+        const onlineOpenButton = document.getElementById('online-open-button');
         let selectedCombatMode = 'bomb';
         modeOptionButtons.forEach(button => {
             button.addEventListener('click', () => {
@@ -3060,16 +3064,24 @@
                     option.classList.toggle('selected', selected);
                     option.setAttribute('aria-pressed', String(selected));
                 });
+                onlinePanel.style.display = 'none';
+                onlineOpenButton.hidden = true;
                 const isTraining = selectedGameMode === 'training';
-                combatModeStep.hidden = isTraining;
-                roleStep.hidden = isTraining;
-                startButton.hidden = isTraining;
-                startBackButton.hidden = false;
-                modeStatus.textContent = isTraining
-                    ? '戦闘訓練：ゲームモード選択を省略してロール選択へ進みます'
-                    : '通常戦闘：ゲームモードを選んでからロールを選択してください';
-                if (isTraining) startButton.textContent = '訓練を開始';
-                else startButton.textContent = 'GAME START';
+                const isOnline = selectedGameMode === 'online';
+                combatModeStep.hidden = isTraining || isOnline;
+                roleStep.hidden = !isTraining;
+                startButton.hidden = !isTraining;
+                startBackButton.hidden = isOnline;
+                if (isOnline) {
+                    modeStatus.textContent = 'オンライン戦：ルームコードまたは自動マッチングで参加';
+                    onlinePanel.style.display = 'block';
+                } else {
+                    modeStatus.textContent = isTraining
+                        ? '戦闘訓練：ゲームモード選択を省略してロール選択へ進みます'
+                        : '通常戦闘：爆弾設置・解除またはチームデスマッチを選択してください';
+                    startButton.textContent = isTraining ? '訓練を開始' : 'GAME START';
+                    startBackButton.hidden = false;
+                }
             });
         });
         document.querySelectorAll('[data-combat-mode]').forEach(button => {
@@ -3083,8 +3095,8 @@
                     option.setAttribute('aria-pressed', String(selected));
                 });
                 document.getElementById('combat-mode-status').textContent = selectedCombatMode === 'bomb'
-                    ? '攻め：爆弾爆破または敵全滅／守り：爆弾解除・設置前の敵全滅・時間切れ'
-                    : '敵チームを全滅させてラウンドに勝利します';
+                    ? '爆弾設置・解除モードを選択中'
+                    : 'チームデスマッチ：敵チームを全滅させてラウンドに勝利';
             });
         });
         startBackButton.addEventListener('click', () => {
@@ -3093,13 +3105,22 @@
                 startButton.hidden = true;
                 if (selectedGameMode === 'training') {
                     startBackButton.hidden = true;
-                    modeStatus.textContent = '最初にプレイ方法を選んでください';
+                    modeStatus.textContent = 'プレイ方法を選んでください';
                 }
                 return;
             }
             combatModeStep.hidden = true;
             startBackButton.hidden = true;
-            modeStatus.textContent = '最初にプレイ方法を選んでください';
+            modeStatus.textContent = 'プレイ方法を選んでください';
+        });
+        document.getElementById('online-close').addEventListener('click', () => {
+            onlinePanel.style.display = 'none';
+            onlineOpenButton.hidden = true;
+            modeOptionButtons.forEach(option => {
+                option.classList.remove('selected');
+                option.setAttribute('aria-pressed', 'false');
+            });
+            modeStatus.textContent = 'プレイ方法を選んでください';
         });
         document.getElementById('start-button').addEventListener('click', () => {
             if (gameStarted) return;
