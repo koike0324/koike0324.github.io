@@ -966,7 +966,16 @@
                 <button class="mode-option selected" type="button" data-mode="standard" aria-pressed="true">⚔️ 通常戦闘</button>
                 <button class="mode-option" type="button" data-mode="training" aria-pressed="false">🎯 射撃訓練場</button>
             </div>
-            <p id="mode-status" aria-live="polite">通常戦闘：3対3・先取7ラウンド</p>
+            <p id="mode-status" aria-live="polite">最初にプレイ方法を選んでください</p>
+            <section id="combat-mode-step" hidden>
+                <h2 id="combat-mode-title">MATCH TYPE</h2>
+                <div id="combat-mode-options" class="mode-options" role="group" aria-label="通常戦闘のゲームモード">
+                    <button class="mode-option selected" type="button" data-combat-mode="bomb" aria-pressed="true">💣 爆弾設置・解除</button>
+                    <button class="mode-option" type="button" data-combat-mode="tdm" aria-pressed="false">⚔️ チームデスマッチ</button>
+                </div>
+                <p id="combat-mode-status" aria-live="polite">攻めは爆弾爆破または敵全滅、守りは解除・設置前の敵全滅・時間切れで勝利</p>
+            </section>
+            <section id="role-step" hidden>
             <h2 id="role-title">AGENT ROLE</h2>
             <div id="role-options" role="group" aria-label="キャラクターのロール">
                 <button class="role-option selected" type="button" data-role="duelist" aria-pressed="true">⚔️ デュエリスト</button>
@@ -994,7 +1003,9 @@
                 </label>
                 <p class="settings-note">オートエイムは試合開始時からONになります。強さは狙いを補正する速さです。</p>
             </section>
-            <button id="start-button" type="button">GAME START</button>
+            <button id="start-button" type="button" hidden>GAME START</button>
+            <button id="start-back-button" class="online-action secondary" type="button" hidden>前の画面に戻る</button>
+            </section>
             <button id="online-open-button" type="button">🌐 オンライン対戦</button>
             <section id="online-panel" aria-label="オンライン対戦">
                 <h2>ONLINE MULTIPLAYER</h2>
@@ -3033,8 +3044,13 @@
             autoAimStrength = Number(autoAimStrengthInput.value) * 0.06;
             autoAimStrengthValue.textContent = autoAimStrengthInput.value;
         });
-        const modeOptionButtons = [...document.querySelectorAll('.mode-option')];
+        const modeOptionButtons = [...document.querySelectorAll('#mode-options .mode-option')];
         const modeStatus = document.getElementById('mode-status');
+        const combatModeStep = document.getElementById('combat-mode-step');
+        const roleStep = document.getElementById('role-step');
+        const startButton = document.getElementById('start-button');
+        const startBackButton = document.getElementById('start-back-button');
+        let selectedCombatMode = 'bomb';
         modeOptionButtons.forEach(button => {
             button.addEventListener('click', () => {
                 if (gameStarted) return;
@@ -3044,8 +3060,37 @@
                     option.classList.toggle('selected', selected);
                     option.setAttribute('aria-pressed', String(selected));
                 });
-                modeStatus.textContent = selectedGameMode === 'training' ? '射撃訓練場：動く標的・命中率表示・弾数無制限' : '通常戦闘：3対3・先取7ラウンド';
+                const isTraining = selectedGameMode === 'training';
+                combatModeStep.hidden = isTraining;
+                roleStep.hidden = false;
+                startButton.hidden = false;
+                startBackButton.hidden = false;
+                modeStatus.textContent = isTraining
+                    ? '戦闘訓練：ゲームモード選択を省略してロール選択へ進みます'
+                    : '通常戦闘：ゲームモードを選んでからロールを選択してください';
+                if (isTraining) startButton.textContent = '訓練を開始';
+                else startButton.textContent = 'GAME START';
             });
+        });
+        document.querySelectorAll('[data-combat-mode]').forEach(button => {
+            button.addEventListener('click', () => {
+                selectedCombatMode = button.dataset.combatMode;
+                document.querySelectorAll('[data-combat-mode]').forEach(option => {
+                    const selected = option === button;
+                    option.classList.toggle('selected', selected);
+                    option.setAttribute('aria-pressed', String(selected));
+                });
+                document.getElementById('combat-mode-status').textContent = selectedCombatMode === 'bomb'
+                    ? '攻め：爆弾爆破または敵全滅／守り：爆弾解除・設置前の敵全滅・時間切れ'
+                    : '敵チームを全滅させてラウンドに勝利します';
+            });
+        });
+        startBackButton.addEventListener('click', () => {
+            roleStep.hidden = true;
+            combatModeStep.hidden = true;
+            startButton.hidden = true;
+            startBackButton.hidden = true;
+            modeStatus.textContent = '最初にプレイ方法を選んでください';
         });
         document.getElementById('start-button').addEventListener('click', () => {
             if (gameStarted) return;
@@ -3055,7 +3100,8 @@
             trainingShots = 0; trainingHits = 0;
             document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
             currentWeapon = 'pistol';
-            ownedWeapons = new Set(['pistol']); credits = 3000;
+            ownedWeapons = trainingMode ? new Set(Object.keys(weapons)) : new Set(['pistol']); credits = 3000;
+            Object.keys(weapons).forEach(id => { ammoByWeapon[id] = weapons[id].maxAmmo; });
             ammoByWeapon.pistol = weapons.pistol.maxAmmo;
             ammo = ammoByWeapon[currentWeapon];
             document.getElementById('weapon-display').innerText = currentWeapon.toUpperCase();
@@ -3068,6 +3114,7 @@
             dummies.forEach(dummy => { dummy.group.visible = !trainingMode; });
             if (!trainingMode) startRoundMatch();
             else { roundModeActive=false; roundHud.style.display='none'; roundBanner.style.display='none'; }
+            document.body.dataset.combatMode = trainingMode ? 'training' : selectedCombatMode;
             trainingTargetBases.length = 0;
             if (trainingMode) {
                 const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
