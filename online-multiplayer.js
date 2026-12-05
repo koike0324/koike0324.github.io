@@ -101,10 +101,28 @@ $("online-create")?.addEventListener("click",()=>enter("create"));
 $("online-join")?.addEventListener("click",()=>{const c=(codeInput.value||"").trim();if(!/^\d{6}$/.test(c))return status("6桁のルームコードを入力してください。");enter("join",c);});
 $("online-match")?.addEventListener("click",()=>enter("match"));
 window.FPSOnlineClient={sendEvent:p=>{const s=JSON.stringify(p);for(const [id,pc] of peers)if((!p.targetId||p.targetId===id)&&pc._fpsChannel?.readyState==="open")try{pc._fpsChannel.send(s);}catch{}},getRoomCode:()=>roomCode};
+// 位置情報は20回/秒送信。pingやロビー表示とは分離して通信を安定させる。
 setInterval(()=>{
- const state=window.FPSGameBridge?.getState?.();matchActive=!!state?.started;if(!roomCode){updateHud();return;}
- for(const [id,pc] of peers){const ch=pc._fpsChannel;if(ch?.readyState!=="open")continue;
-  try{ch.send(JSON.stringify({type:"ping",sent:performance.now()}));if(state?.started&&ch.bufferedAmount<16000)ch.send(JSON.stringify({type:"state",state}));}catch{}
+ const state=window.FPSGameBridge?.getState?.();
+ matchActive=!!state?.started;
+ if(!roomCode||!state?.started)return;
+ const packet=JSON.stringify({type:"state",state});
+ for(const pc of peers.values()){
+  const ch=pc._fpsChannel;
+  if(ch?.readyState!=="open"||ch.bufferedAmount>8000)continue;
+  try{ch.send(packet);}catch{}
+ }
+},50);
+
+// ping・通信品質表示は従来どおり1秒ごとに更新。
+setInterval(()=>{
+ const state=window.FPSGameBridge?.getState?.();
+ matchActive=!!state?.started;
+ if(!roomCode){updateHud();return;}
+ for(const pc of peers.values()){
+  const ch=pc._fpsChannel;
+  if(ch?.readyState!=="open")continue;
+  try{ch.send(JSON.stringify({type:"ping",sent:performance.now()}));}catch{}
  }
  const avg=pingValues.size?[...pingValues.values()].reduce((a,b)=>a+b,0)/pingValues.size:null;
  if(avg!=null)for(const pc of peers.values())if(pc._fpsChannel?.readyState==="open")try{pc._fpsChannel.send(JSON.stringify({type:"quality",ms:avg}));}catch{}
