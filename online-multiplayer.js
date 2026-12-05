@@ -2,7 +2,7 @@ import { SIGNALING_SERVER_URL, ICE_SERVERS } from "./online-config.js";
 const $ = id => document.getElementById(id);
 const panel=$("online-panel"),statusEl=$("online-status"),codeEl=$("online-room-code"),codeInput=$("online-code-input");
 const peers=new Map(),remoteStates=new Map(),candidateQueue=new Map(),pingValues=new Map(),qualityByPlayer=new Map();
-let socket=null,myId=null,roomCode=null,roomPlayers={},roomOwner=null,roomMode="standard",matchActive=false;
+let socket=null,myId=null,roomCode=null,roomPlayers={},roomOwner=null,roomMode="standard",roomStatus="waiting",matchActive=false;
 const playerName=()=>{let n=localStorage.getItem("fpsPlayerName");if(!n){n="Player-"+Math.floor(1000+Math.random()*9000);localStorage.setItem("fpsPlayerName",n);}return n;};
 function status(s){if(statusEl)statusEl.textContent=s;}
 function send(m){if(socket?.readyState!==WebSocket.OPEN)throw Error("管理サーバーに接続されていません。");socket.send(JSON.stringify(m));}
@@ -10,9 +10,9 @@ function drawRemote(){window.FPSGameBridge?.setRemotePlayers?.([...remoteStates.
 function makeLobbyUI(){
  if(!$("online-lobby-details")){
   const wrap=document.createElement("section");wrap.id="online-lobby-details";
-  wrap.innerHTML='<h3>ロビー</h3><p id="online-host-label"></p><label>試合モード <select id="online-mode"><option value="standard">通常戦闘</option><option value="team-deathmatch">チームデスマッチ</option><option value="bomb">爆弾設置・解除</option></select></label><p id="online-team-note"></p><div id="online-player-list" aria-live="polite"></div><button id="online-ready" type="button" disabled>準備完了</button><button id="online-leave" type="button">退出</button>';
+  wrap.innerHTML='<h3>ロビー</h3><p id="online-host-label"></p><label>試合モード <select id="online-mode"><option value="standard">通常戦闘</option><option value="team-deathmatch">チームデスマッチ</option><option value="bomb">爆弾設置・解除</option></select></label><p id="online-team-note"></p><div id="online-player-list" aria-live="polite"></div><button id="online-ready" type="button" disabled>準備完了</button><button id="online-start-match" type="button" disabled>試合開始（ホスト）</button><button id="online-leave" type="button">退出</button>';
   panel.append(wrap);
-  $("online-ready").addEventListener("click",()=>{const p=roomPlayers[myId];if(p)send({type:"ready",ready:!p.ready});});
+  $("online-ready").addEventListener("click",()=>{const p=roomPlayers[myId];if(p)send({type:"ready",ready:!p.ready});});\n  $("online-start-match").addEventListener("click",()=>{if(myId!==roomOwner)return;if(Object.keys(roomPlayers).length<2)return status("試合開始には2人以上必要です。");send({type:"start"});});
   $("online-mode").addEventListener("change",e=>{if(myId===roomOwner)send({type:"mode",mode:e.target.value});});
   $("online-leave").addEventListener("click",()=>{if(roomCode&&confirm("退出しますか？"))send({type:"leave"});});
  }
@@ -31,13 +31,13 @@ function renderLobby(){
   const q=avg==null?"測定中":quality(avg);
   const label=document.createElement("span");label.textContent=(p.name||"プレイヤー")+" / "+(p.team==="red"?"赤チーム":"青チーム")+" / "+(p.ready?"準備完了":"準備中")+" / "+q+(avg==null?"":" ("+Math.round(avg)+"ms)");
   row.append(label);
-  if(myId===roomOwner&&id!==myId){const b=document.createElement("button");b.type="button";b.textContent="チーム変更";b.addEventListener("click",()=>send({type:"team",playerId:id,team:p.team==="red"?"blue":"red"}));row.append(b);}
+  if(myId===roomOwner&&roomPlayers[myId]&&id!=="" ){const b=document.createElement("button");b.type="button";b.textContent=(p.team==="red"?"青チームに変更":"赤チームに変更");b.disabled=roomStatus!=="waiting"&&roomStatus!=="full";b.addEventListener("click",()=>send({type:"team",playerId:id,team:p.team==="red"?"blue":"red"}));row.append(b);}
   list.append(row);
  }
  $("online-host-label").textContent=roomOwner===myId?"あなたがホスト":"ホスト："+(roomPlayers[roomOwner]?.name||"未定");
  $("online-ready").textContent=roomPlayers[myId]?.ready?"準備を取り消す":"準備完了";
  $("online-ready").disabled=!myId;
- $("online-mode").value=roomMode;$("online-mode").disabled=roomOwner!==myId;
+ $("online-mode").value=roomMode;$("online-mode").disabled=roomOwner!==myId||roomStatus==="playing";\n $("online-start-match").hidden=roomOwner!==myId;$("online-start-match").disabled=roomOwner!==myId||Object.keys(roomPlayers).length<2||roomStatus==="playing";$("online-start-match").textContent=roomStatus==="playing"?"試合中":"試合開始（ホスト）";
  $("online-team-note").textContent=roomOwner===myId?"チーム分けと試合モードを変更できます":"チーム分け・試合モードの変更はホストのみ可能です";
 }
 function updateHud(){
@@ -73,7 +73,7 @@ async function receiveSignal(from,data){
  else if(data.candidate){if(pc.remoteDescription)await pc.addIceCandidate(data.candidate);else candidateQueue.set(from,[...(candidateQueue.get(from)||[]),data.candidate]);}
 }
 function roster(m){
- roomPlayers=m.players||{};roomOwner=m.owner||null;roomMode=m.mode||"standard";
+ roomPlayers=m.players||{};roomOwner=m.owner||null;roomMode=m.mode||"standard";roomStatus=m.status||roomStatus;
  const ids=Object.keys(roomPlayers).filter(id=>id!==myId);
  for(const id of ids)if(!peers.has(id))createPeer(id,myId<id);
  for(const id of [...peers.keys()])if(!ids.includes(id)){peers.get(id).close();peers.delete(id);remoteStates.delete(id);pingValues.delete(id);qualityByPlayer.delete(id);}
@@ -83,7 +83,7 @@ async function onMessage(event){
  let m;try{m=JSON.parse(event.data);}catch{return;}
  if(m.type==="error")status(m.message||"オンライン接続エラー");
  if(["created","joined","matched"].includes(m.type)){myId=m.id;roomCode=m.code;if(m.type==="created"){m.owner=myId;m.players=m.players||{};if(!m.players[myId])m.players[myId]={name:playerName(),team:"red",ready:false};}codeEl.textContent="ROOM "+roomCode;roster(m);}
- if(m.type==="roster"){if(!m.owner||!m.players?.[m.owner])m.owner=roomOwner&&m.players?.[roomOwner]?roomOwner:(m.players?.[myId]?myId:null);roster(m);if(m.hostChanged)status("ホストがランダムに引き継がれました。");}
+ if(m.type==="roster"){if(!m.owner||!m.players?.[m.owner])m.owner=roomOwner&&m.players?.[roomOwner]?roomOwner:(m.players?.[myId]?myId:null);roster(m);if(m.hostChanged)status("ホストがランダムに引き継がれました。");}\n if(m.type==="started"){roomStatus="playing";roster(m);status("試合を開始します。");document.getElementById("start-button")?.click();}
  if(m.type==="signal"){try{await receiveSignal(m.from,m.data||{});}catch{status("P2P接続情報の処理に失敗しました。");}}
  if(m.type==="left"){clearPeers();roomCode=null;myId=null;roomPlayers={};roomOwner=null;renderLobby();status("ルームから退出しました。");}
 }
