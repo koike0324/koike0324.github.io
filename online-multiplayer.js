@@ -82,7 +82,7 @@ function roster(m){
 async function onMessage(event){
  let m;try{m=JSON.parse(event.data);}catch{return;}
  if(m.type==="error")status(m.message||"オンライン接続エラー");
- if(["created","joined","matched"].includes(m.type)){myId=m.id;roomCode=m.code;codeEl.textContent="ROOM "+roomCode;roster(m);}
+ if(["created","joined","matched"].includes(m.type)){myId=m.id;roomCode=m.code;if(m.type==="created"&&!m.owner)m.owner=myId;codeEl.textContent="ROOM "+roomCode;roster(m);}
  if(m.type==="roster"){roster(m);if(m.hostChanged)status("ホストがランダムに引き継がれました。");}
  if(m.type==="signal"){try{await receiveSignal(m.from,m.data||{});}catch{status("P2P接続情報の処理に失敗しました。");}}
  if(m.type==="left"){clearPeers();roomCode=null;myId=null;roomPlayers={};roomOwner=null;renderLobby();status("ルームから退出しました。");}
