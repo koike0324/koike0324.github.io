@@ -102,7 +102,7 @@ $("online-join")?.addEventListener("click",()=>{const c=(codeInput.value||"").tr
 $("online-match")?.addEventListener("click",()=>enter("match"));
 window.FPSOnlineClient={sendEvent:p=>{const s=JSON.stringify(p);for(const [id,pc] of peers)if((!p.targetId||p.targetId===id)&&pc._fpsChannel?.readyState==="open")try{pc._fpsChannel.send(s);}catch{}},getRoomCode:()=>roomCode};
 setInterval(()=>{
- const state=window.FPSGameBridge?.getState?.();if(!roomCode)return;
+ const state=window.FPSGameBridge?.getState?.();matchActive=!!state?.started;if(!roomCode){updateHud();return;}
  for(const [id,pc] of peers){const ch=pc._fpsChannel;if(ch?.readyState!=="open")continue;
   try{ch.send(JSON.stringify({type:"ping",sent:performance.now()}));if(state?.started&&ch.bufferedAmount<16000)ch.send(JSON.stringify({type:"state",state}));}catch{}
  }
