@@ -2772,7 +2772,7 @@
             roundTransition=false; updateRoundHud();
         }
         function startRoundMatch() {
-            roundModeActive=true; playerTeam='attackers'; roundNumber=1;
+            roundModeActive=true; playerTeam=document.body.dataset.onlineTeam==='blue'?'defenders':'attackers'; roundNumber=1;
             attackScore=0; defenseScore=0; overtimeActive=false;
             overtimeLastWinner=null; overtimeWinStreak=0; matchOver=false;
             roundBanner.style.display='none';
@@ -3126,6 +3126,7 @@
             if (gameStarted) return;
             autoAimEnabled = true;
             trainingMode = selectedGameMode === 'training';
+            if (selectedGameMode !== 'online') delete document.body.dataset.onlineTeam;
             document.body.classList.toggle('training-mode', trainingMode);
             trainingShots = 0; trainingHits = 0;
             document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
