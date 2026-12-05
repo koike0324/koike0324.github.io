@@ -12,7 +12,8 @@ function makeLobbyUI(){
   const wrap=document.createElement("section");wrap.id="online-lobby-details";
   wrap.innerHTML='<h3>ロビー</h3><p id="online-host-label"></p><label>試合モード <select id="online-mode"><option value="standard">通常戦闘</option><option value="team-deathmatch">チームデスマッチ</option><option value="bomb">爆弾設置・解除</option></select></label><p id="online-team-note"></p><div id="online-player-list" aria-live="polite"></div><button id="online-ready" type="button" disabled>準備完了</button><button id="online-start-match" type="button" disabled>試合開始（ホスト）</button><button id="online-leave" type="button">退出</button>';
   panel.append(wrap);
-  $("online-ready").addEventListener("click",()=>{const p=roomPlayers[myId];if(p)send({type:"ready",ready:!p.ready});});\n  $("online-start-match").addEventListener("click",()=>{if(myId!==roomOwner)return;if(Object.keys(roomPlayers).length<2)return status("試合開始には2人以上必要です。");send({type:"start"});});
+  $("online-ready").addEventListener("click",()=>{const p=roomPlayers[myId];if(p)send({type:"ready",ready:!p.ready});});
+  $("online-start-match").addEventListener("click",()=>{if(myId!==roomOwner)return;if(Object.keys(roomPlayers).length<2)return status("試合開始には2人以上必要です。");send({type:"start"});});
   $("online-mode").addEventListener("change",e=>{if(myId===roomOwner)send({type:"mode",mode:e.target.value});});
   $("online-leave").addEventListener("click",()=>{if(roomCode&&confirm("退出しますか？"))send({type:"leave"});});
  }
@@ -37,7 +38,8 @@ function renderLobby(){
  $("online-host-label").textContent=roomOwner===myId?"あなたがホスト":"ホスト："+(roomPlayers[roomOwner]?.name||"未定");
  $("online-ready").textContent=roomPlayers[myId]?.ready?"準備を取り消す":"準備完了";
  $("online-ready").disabled=!myId;
- $("online-mode").value=roomMode;$("online-mode").disabled=roomOwner!==myId||roomStatus==="playing";\n $("online-start-match").hidden=roomOwner!==myId;$("online-start-match").disabled=roomOwner!==myId||Object.keys(roomPlayers).length<2||roomStatus==="playing";$("online-start-match").textContent=roomStatus==="playing"?"試合中":"試合開始（ホスト）";
+ $("online-mode").value=roomMode;$("online-mode").disabled=roomOwner!==myId||roomStatus==="playing";
+ $("online-start-match").hidden=roomOwner!==myId;$("online-start-match").disabled=roomOwner!==myId||Object.keys(roomPlayers).length<2||roomStatus==="playing";$("online-start-match").textContent=roomStatus==="playing"?"試合中":"試合開始（ホスト）";
  $("online-team-note").textContent=roomOwner===myId?"チーム分けと試合モードを変更できます":"チーム分け・試合モードの変更はホストのみ可能です";
 }
 function updateHud(){
@@ -83,7 +85,8 @@ async function onMessage(event){
  let m;try{m=JSON.parse(event.data);}catch{return;}
  if(m.type==="error")status(m.message||"オンライン接続エラー");
  if(["created","joined","matched"].includes(m.type)){myId=m.id;roomCode=m.code;if(m.type==="created"){m.owner=myId;m.players=m.players||{};if(!m.players[myId])m.players[myId]={name:playerName(),team:"red",ready:false};}codeEl.textContent="ROOM "+roomCode;roster(m);}
- if(m.type==="roster"){if(!m.owner||!m.players?.[m.owner])m.owner=roomOwner&&m.players?.[roomOwner]?roomOwner:(m.players?.[myId]?myId:null);roster(m);if(m.hostChanged)status("ホストがランダムに引き継がれました。");}\n if(m.type==="started"){roomStatus="playing";roster(m);status("試合を開始します。");document.getElementById("start-button")?.click();}
+ if(m.type==="roster"){if(!m.owner||!m.players?.[m.owner])m.owner=roomOwner&&m.players?.[roomOwner]?roomOwner:(m.players?.[myId]?myId:null);roster(m);if(m.hostChanged)status("ホストがランダムに引き継がれました。");}
+ if(m.type==="started"){roomStatus="playing";roster(m);status("試合を開始します。");document.getElementById("start-button")?.click();}
  if(m.type==="signal"){try{await receiveSignal(m.from,m.data||{});}catch{status("P2P接続情報の処理に失敗しました。");}}
  if(m.type==="left"){clearPeers();roomCode=null;myId=null;roomPlayers={};roomOwner=null;renderLobby();status("ルームから退出しました。");}
 }
