@@ -42,7 +42,7 @@ export class Lobby {
   if(!a.code||!rooms[a.code]?.players[id])return;
   const room=rooms[a.code],player=room.players[id];
   if(m.type==="ready"){player.ready=!!m.ready;await this.save(rooms);await this.broadcast(a.code,{type:"roster",...this.publicRoom(room)});return;}
-  if(m.type==="team"&&room.owner===id&&["red","blue"].includes(m.team)&&room.players[m.playerId]){
+  if(m.type==="start"){\n   if(room.owner!==id)return this.send(ws,{type:"error",message:"試合を開始できるのはホストだけです。"});\n   if(Object.keys(room.players).length<2)return this.send(ws,{type:"error",message:"試合開始には2人以上必要です。"});\n   if(room.status!=="waiting"&&room.status!=="full")return this.send(ws,{type:"error",message:"このルームはすでに試合中です。"});\n   room.status="playing";for(const p of Object.values(room.players))p.ready=false;await this.save(rooms);await this.broadcast(a.code,{type:"started",...this.publicRoom(room)});return;\n  }\n  if(m.type==="team"&&room.owner===id&&room.status!=="playing"&&["red","blue"].includes(m.team)&&room.players[m.playerId]){
    room.players[m.playerId].team=m.team;await this.save(rooms);await this.broadcast(a.code,{type:"roster",...this.publicRoom(room)});return;
   }
   if(m.type==="mode"&&room.owner===id&&["standard","team-deathmatch","bomb"].includes(m.mode)){
