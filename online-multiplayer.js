@@ -86,7 +86,7 @@ async function onMessage(event){
  if(m.type==="error")status(m.message||"オンライン接続エラー");
  if(["created","joined","matched"].includes(m.type)){myId=m.id;roomCode=m.code;if(m.type==="created"){m.owner=myId;m.players=m.players||{};if(!m.players[myId])m.players[myId]={name:playerName(),team:"red",ready:false};}codeEl.textContent="ROOM "+roomCode;roster(m);}
  if(m.type==="roster"){if(!m.owner||!m.players?.[m.owner])m.owner=roomOwner&&m.players?.[roomOwner]?roomOwner:(m.players?.[myId]?myId:null);roster(m);if(m.hostChanged)status("ホストがランダムに引き継がれました。");}
- if(m.type==="started"){roomStatus="playing";roster(m);status("試合を開始します。");document.getElementById("start-button")?.click();}
+ if(m.type==="started"){roomStatus="playing";roster(m);document.body.dataset.onlineTeam=roomPlayers[myId]?.team||"red";status("試合を開始します。");document.getElementById("start-button")?.click();}
  if(m.type==="signal"){try{await receiveSignal(m.from,m.data||{});}catch{status("P2P接続情報の処理に失敗しました。");}}
  if(m.type==="left"){clearPeers();roomCode=null;myId=null;roomPlayers={};roomOwner=null;renderLobby();status("ルームから退出しました。");}
 }
