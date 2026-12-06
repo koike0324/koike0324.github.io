@@ -972,10 +972,15 @@
             <section id="combat-mode-step" hidden>
                 <h2 id="combat-mode-title">MATCH TYPE</h2>
                 <div id="combat-mode-options" class="mode-options" role="group" aria-label="通常戦闘のゲームモード">
-                    <button class="mode-option selected" type="button" data-combat-mode="bomb" aria-pressed="true">💣 爆弾設置・解除</button>
-                    <button class="mode-option" type="button" data-combat-mode="tdm" aria-pressed="false">⚔️ チームデスマッチ</button>
+                    <button class="mode-option" type="button" data-combat-mode="bomb" aria-pressed="false" disabled>💣 爆弾設置・解除（次の段階で実装）</button>
+                    <button class="mode-option selected" type="button" data-combat-mode="tdm" aria-pressed="true">⚔️ チームデスマッチ</button>
                 </div>
-                <p id="combat-mode-status" aria-live="polite">攻めは爆弾爆破または敵全滅、守りは解除・設置前の敵全滅・時間切れで勝利</p>
+                <p id="combat-mode-status" aria-live="polite">チームデスマッチ：敵チームを全滅させてラウンドに勝利</p>
+                <label id="cpu-count-setting" class="setting-row" for="cpu-count">
+                    <span>CPU人数 <strong id="cpu-count-value">4体</strong></span>
+                    <input id="cpu-count" type="range" min="2" max="8" value="4" step="2">
+                </label>
+                <p class="settings-note">CPUは2・4・6・8体から選べます。両チームに同じ人数を配置します。</p>
             </section>
             <section id="role-step" hidden>
             <h2 id="role-title">AGENT ROLE</h2>
@@ -2632,6 +2637,9 @@
         let roundNumber = 1;
         let attackScore = 0;
         let defenseScore = 0;
+        let playerMatchScore = 0;
+        let opponentMatchScore = 0;
+        let selectedCpuCount = 4;
         let overtimeActive = false;
         let overtimeLastWinner = null;
         let overtimeWinStreak = 0;
@@ -2695,8 +2703,10 @@
         function oppositeTeam(team) { return team === 'attackers' ? 'defenders' : 'attackers'; }
         function updateRoundHud() {
             const sideName = playerTeam === 'attackers' ? '攻撃側' : '防衛側';
-            roundHud.textContent = 'ROUND ' + roundNumber + (overtimeActive ? '（延長）' : '') +
-                '　攻撃 ' + attackScore + ' - ' + defenseScore + ' 防衛　｜　あなた：' + sideName;
+            roundHud.textContent = 'ROUND ' + roundNumber +
+                '　攻撃 ' + attackScore + ' - ' + defenseScore + ' 防衛' +
+                '　｜　あなた ' + playerMatchScore + ' - ' + opponentMatchScore + ' CPU' +
+                '　｜　' + sideName;
         }
         function getCpuSpawnPosition(usedPositions, team) {
             // 自分・味方は左上、敵は右上の固定スポーン地点を基準にする。
@@ -2733,9 +2743,15 @@
             return findOpenPosition(2.5);
         }
         function assignRoundTeams() {
+            const cpuPerTeam = selectedCpuCount / 2;
             for (let i=0;i<dummies.length;i++) {
-                const team = i < 2 ? playerTeam : oppositeTeam(playerTeam);
                 const dummy=dummies[i];
+                if (i >= selectedCpuCount) {
+                    dummy.isAlive = false;
+                    dummy.group.visible = false;
+                    continue;
+                }
+                const team = i < cpuPerTeam ? playerTeam : oppositeTeam(playerTeam);
                 dummy.team=team;
                 dummy.originalBodyColor=team===playerTeam?0x2589ff:0xff514d;
                 dummy.body.material.color.setHex(dummy.originalBodyColor);
@@ -2750,9 +2766,15 @@
             respawnPlayer();
             document.getElementById('you-died-overlay').style.display='none';
             const used=[];
+            const cpuPerTeam = selectedCpuCount / 2;
             for(let i=0;i<dummies.length;i++) {
                 const dummy=dummies[i];
-                const team=i<2?playerTeam:oppositeTeam(playerTeam);
+                if (i >= selectedCpuCount) {
+                    dummy.isAlive = false;
+                    dummy.group.visible = false;
+                    continue;
+                }
+                const team=i<cpuPerTeam?playerTeam:oppositeTeam(playerTeam);
                 const teamUsed=used.filter(p=>p.team===team);
                 const p=getCpuSpawnPosition(teamUsed,team);
                 p.team=team; used.push(p);
@@ -2772,11 +2794,15 @@
             roundTransition=false; updateRoundHud();
         }
         function startRoundMatch() {
-            roundModeActive=true; playerTeam=document.body.dataset.onlineTeam==='blue'?'defenders':'attackers'; roundNumber=1;
-            attackScore=0; defenseScore=0; overtimeActive=false;
+            roundModeActive=true;
+            const onlineTeamSetting=document.body.dataset.onlineTeam;
+            playerTeam=onlineTeamSetting?(onlineTeamSetting==='blue'?'defenders':'attackers'):'defenders';
+            roundNumber=1;
+            attackScore=0; defenseScore=0; playerMatchScore=0; opponentMatchScore=0;
+            overtimeActive=false;
             overtimeLastWinner=null; overtimeWinStreak=0; matchOver=false;
             roundBanner.style.display='none';
-            while(dummies.length<5) {
+            while(dummies.length<selectedCpuCount) {
                 const p=findOpenPosition(2.2);
                 const cpu=createDummy(p.x,p.z);
                 cpu.area='city'; cpu.spawnCenter=p;
@@ -2805,19 +2831,17 @@
             const roundWon = winner === playerTeam;
             credits += roundWon ? 3000 : 1900;
             if(winner==='attackers') attackScore++; else defenseScore++;
+            if(roundWon) playerMatchScore++; else opponentMatchScore++;
             roundTransition=true; clearInputState();
             roundBanner.textContent=(roundWon?'ROUND WIN！':'ROUND LOST')+'\n+'+(roundWon?3000:1900)+' credits';
-            if(!overtimeActive&&attackScore===6&&defenseScore===6) {
-                overtimeActive=true; overtimeLastWinner=null; overtimeWinStreak=0;
-            } else if(overtimeActive) {
-                if(overtimeLastWinner===winner) overtimeWinStreak++;
-                else {overtimeLastWinner=winner;overtimeWinStreak=1;}
-                if(overtimeWinStreak>=2) matchOver=true;
-            } else if(attackScore>=7||defenseScore>=7) matchOver=true;
+            matchOver = playerMatchScore >= 3 || opponentMatchScore >= 3 || roundNumber >= 6;
             updateRoundHud();
             roundBanner.style.display='block';
             if(matchOver) {
-                roundBanner.textContent=(winner===playerTeam?'MATCH VICTORY！':'MATCH DEFEAT')+'\n'+attackScore+' - '+defenseScore;
+                const matchResult = playerMatchScore===opponentMatchScore
+                    ? 'MATCH DRAW'
+                    : playerMatchScore>opponentMatchScore ? 'MATCH VICTORY！' : 'MATCH DEFEAT';
+                roundBanner.textContent=matchResult+'\nあなた '+playerMatchScore+' - '+opponentMatchScore+' CPU';
                 setTimeout(()=>{
                     if(!roundModeActive) return;
                     gameStarted=false; roundModeActive=false; roundTransition=false; isPaused=false;
@@ -2832,7 +2856,7 @@
             setTimeout(()=>{
                 if(!roundModeActive||matchOver) return;
                 roundBanner.style.display='none';
-                if(overtimeActive||roundNumber===6) playerTeam=oppositeTeam(playerTeam);
+                if(roundNumber===3) playerTeam=oppositeTeam(playerTeam);
                 roundNumber++;
                 resetRoundActors();
                 openBuyPhase();
@@ -3054,7 +3078,14 @@
         const startBackButton = document.getElementById('start-back-button');
         const onlinePanel = document.getElementById('online-panel');
         const onlineOpenButton = document.getElementById('online-open-button');
-        let selectedCombatMode = 'bomb';
+        let selectedCombatMode = 'tdm';
+        const cpuCountInput = document.getElementById('cpu-count');
+        const cpuCountValue = document.getElementById('cpu-count-value');
+        const cpuCountSetting = document.getElementById('cpu-count-setting');
+        cpuCountInput.addEventListener('input', () => {
+            selectedCpuCount = Number(cpuCountInput.value);
+            cpuCountValue.textContent = selectedCpuCount + '体';
+        });
         modeOptionButtons.forEach(button => {
             button.addEventListener('click', () => {
                 if (gameStarted) return;
@@ -3094,9 +3125,10 @@
                     option.classList.toggle('selected', selected);
                     option.setAttribute('aria-pressed', String(selected));
                 });
+                cpuCountSetting.hidden = selectedCombatMode !== 'tdm';
                 document.getElementById('combat-mode-status').textContent = selectedCombatMode === 'bomb'
-                    ? '爆弾設置・解除モードを選択中'
-                    : 'チームデスマッチ：敵チームを全滅させてラウンドに勝利';
+                    ? '爆弾設置・解除モードは次の段階で実装します'
+                    : 'チームデスマッチ：6ラウンド制、先に3勝で勝利。3ラウンド終了後に攻守交代';
             });
         });
         startBackButton.addEventListener('click', () => {
