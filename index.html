@@ -207,6 +207,18 @@
         #ammo-display { position: absolute; top: 20px; left: 20px; font-size: 28px; font-weight: bold; color: #000; text-shadow: 1px 1px 2px rgba(255,255,255,0.8); }
         #training-stats { display:none; position:absolute; top:170px; left:20px; z-index:25; padding:8px 11px; border:1px solid rgba(255,255,255,.7); border-radius:8px; background:rgba(4,15,25,.82); color:#fff; font-size:13px; font-weight:800; line-height:1.6; text-shadow:0 1px 2px #000; pointer-events:none; }
         #round-hud { display:none; position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:80; padding:9px 16px; border:1px solid rgba(255,255,255,.55); border-radius:10px; background:rgba(5,12,24,.88); color:#fff; font-size:14px; font-weight:900; text-align:center; white-space:nowrap; pointer-events:none; text-shadow:0 1px 3px #000; }
+        #alive-hud { display:none; position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:79; width:min(460px,calc(100vw - 150px)); min-height:42px; box-sizing:border-box; padding:7px 10px; border:1px solid rgba(255,255,255,.48); border-radius:11px; background:rgba(5,12,24,.88); color:#fff; pointer-events:none; text-shadow:0 1px 3px #000; }
+        #alive-hud-inner { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+        .alive-team { display:flex; align-items:center; gap:6px; min-width:0; }
+        .alive-team.enemy { flex-direction:row-reverse; }
+        .alive-team-label { font-size:10px; font-weight:900; white-space:nowrap; opacity:.9; }
+        .alive-icons { display:flex; align-items:center; gap:4px; flex-wrap:nowrap; }
+        .alive-icon { display:grid; place-items:center; width:20px; height:24px; border-radius:6px; font-size:14px; font-weight:1000; line-height:1; background:rgba(255,255,255,.17); border:1px solid rgba(255,255,255,.65); }
+        .alive-icon.blue { color:#8fd4ff; border-color:#56baff; }
+        .alive-icon.red { color:#ffaaa6; border-color:#ff7770; }
+        .alive-icon.dead { opacity:.22; filter:grayscale(1); }
+        .alive-count { font-size:12px; font-weight:1000; white-space:nowrap; }
+        @media(max-width:520px) { #alive-hud { top:8px; width:min(340px,calc(100vw - 112px)); padding:6px 7px; } .alive-icon { width:16px; height:21px; font-size:12px; } .alive-team-label { font-size:9px; } .alive-team { gap:4px; } .alive-icons { gap:2px; } }
         #round-banner { display:none; position:fixed; left:50%; top:34%; transform:translate(-50%,-50%); z-index:1100; width:min(90vw,460px); padding:18px 22px; border:1px solid rgba(255,255,255,.6); border-radius:14px; background:rgba(5,12,24,.94); color:#fff; font-size:clamp(20px,4vw,30px); font-weight:1000; text-align:center; line-height:1.5; pointer-events:none; text-shadow:0 2px 8px #000; }
         body.training-mode #training-stats { display:block; }
         body.training-mode #dummy-retaliation-toggle { opacity:.55; pointer-events:none; }
@@ -1096,6 +1108,7 @@
     </div>
 
     <div id="training-stats" aria-live="polite">命中率：0%<br>命中：0 / 0</div>
+    <div id="alive-hud" aria-label="両チームの残り人数" aria-live="polite"><div id="alive-hud-inner"></div></div>
     <div id="round-hud" aria-live="polite"></div>
     <div id="round-banner" aria-live="assertive"></div>
     <div id="health-hud" role="status" aria-label="プレイヤー体力">
@@ -2719,6 +2732,34 @@
                 '　｜　あなた ' + playerMatchScore + ' - ' + opponentMatchScore + ' CPU' +
                 '　｜　' + sideName;
         }
+        function updateAliveHud() {
+            const hud = document.getElementById('alive-hud');
+            const inner = document.getElementById('alive-hud-inner');
+            if (!hud || !inner || !roundModeActive) {
+                if (hud) hud.style.display = 'none';
+                return;
+            }
+            const teams = [
+                { team: playerTeam, label: '味方', side: 'blue', player: true },
+                { team: oppositeTeam(playerTeam), label: '敵', side: 'red', player: false }
+            ];
+            inner.innerHTML = teams.map(info => {
+                const cpu = dummies.filter(d => d.team === info.team);
+                const members = info.player
+                    ? [{ alive: playerRoundAlive, isPlayer: true }, ...cpu.map(d => ({ alive: !!d.isAlive, isPlayer: false }))]
+                    : cpu.map(d => ({ alive: !!d.isAlive, isPlayer: false }));
+                const alive = members.filter(member => member.alive).length;
+                const icons = members.map(member =>
+                    '<span class="alive-icon ' + info.side + (member.alive ? '' : ' dead') + '">' +
+                    (member.isPlayer ? '★' : '●') + '</span>'
+                ).join('');
+                return '<div class="alive-team ' + (info.player ? '' : 'enemy') + '">' +
+                    '<span class="alive-team-label">' + info.label + '</span>' +
+                    '<div class="alive-icons">' + icons + '</div>' +
+                    '<span class="alive-count">' + alive + '/' + members.length + '</span></div>';
+            }).join('<span style="font-size:11px;font-weight:900;opacity:.8">VS</span>');
+            hud.style.display = 'block';
+        }
         function getCpuSpawnPosition(usedPositions, team) {
             // 自分・味方は左上、敵は右上の固定スポーン地点を基準にする。
             const base = team === playerTeam ? PLAYER_TEAM_SPAWN : ENEMY_TEAM_SPAWN;
@@ -2821,7 +2862,9 @@
             }
             assignRoundTeams();
             roundHud.style.display='block';
+            document.getElementById('alive-hud').style.display='block';
             resetRoundActors();
+            updateAliveHud();
             credits = 3000; ownedWeapons = new Set(['pistol']); currentWeapon = 'pistol'; ammo = weapons.pistol.maxAmmo;
             ammoByWeapon.pistol = weapons.pistol.maxAmmo;
             createGunModel('pistol'); updateShotgunReticle();
@@ -2835,6 +2878,7 @@
         }
         function checkRoundEnd() {
             if(!roundModeActive||roundTransition||matchOver) return;
+            updateAliveHud();
             const friendlyAlive=(playerRoundAlive?1:0)+dummies.filter(d=>d.isAlive&&d.team===playerTeam).length;
             const enemyAlive=dummies.filter(d=>d.isAlive&&d.team!==playerTeam).length;
             if(friendlyAlive>0&&enemyAlive>0) return;
@@ -2847,6 +2891,7 @@
             roundBanner.textContent=(roundWon?'ROUND WIN！':'ROUND LOST')+'\n+'+(roundWon?3000:1900)+' credits';
             matchOver = playerMatchScore >= 3 || opponentMatchScore >= 3 || roundNumber >= 6;
             updateRoundHud();
+            updateAliveHud();
             roundBanner.style.display='block';
             if(matchOver) {
                 const matchResult = playerMatchScore===opponentMatchScore
@@ -2856,7 +2901,7 @@
                 setTimeout(()=>{
                     if(!roundModeActive) return;
                     gameStarted=false; roundModeActive=false; roundTransition=false; isPaused=false;
-                    pauseOverlay.style.display='none'; roundHud.style.display='none'; roundBanner.style.display='none';
+                    pauseOverlay.style.display='none'; roundHud.style.display='none'; document.getElementById('alive-hud').style.display='none'; roundBanner.style.display='none';
                     document.getElementById('role-skill-button').style.display='none';
                     pauseOpenButton.style.display='none';
                     document.getElementById('start-screen').style.display='flex';
@@ -3217,6 +3262,7 @@
         });
 
         let minimapUpdateTimer = 0;
+        let aliveHudUpdateTimer = 0;
         function animate() {
             requestAnimationFrame(animate);
             if (!gameStarted || isPaused || roundTransition || buyPhaseActive) {
@@ -3378,6 +3424,11 @@
             } else {
                 healPrompt.style.display = 'none';
                 healPrompt.disabled = false;
+            }
+            aliveHudUpdateTimer += delta;
+            if (aliveHudUpdateTimer >= 0.15) {
+                updateAliveHud();
+                aliveHudUpdateTimer = 0;
             }
             minimapUpdateTimer += delta;
             if (minimapUpdateTimer >= 0.12) {
