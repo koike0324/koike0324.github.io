@@ -2797,15 +2797,17 @@
             return findOpenPosition(2.5);
         }
         function assignRoundTeams() {
-            const cpuPerTeam = selectedCpuCount / 2;
+            // プレイヤーは味方側に1人加わるため、敵側CPUを1体多くして総人数を揃える。
+            const friendlyCpuCount = selectedCpuCount / 2;
+            const totalRoundCpuCount = selectedCpuCount + 1;
             for (let i=0;i<dummies.length;i++) {
                 const dummy=dummies[i];
-                if (i >= selectedCpuCount) {
+                if (i >= totalRoundCpuCount) {
                     dummy.isAlive = false;
                     dummy.group.visible = false;
                     continue;
                 }
-                const team = i < cpuPerTeam ? playerTeam : oppositeTeam(playerTeam);
+                const team = i < friendlyCpuCount ? playerTeam : oppositeTeam(playerTeam);
                 dummy.team=team;
                 dummy.originalBodyColor=team===playerTeam?0x2589ff:0xff514d;
                 dummy.body.material.color.setHex(dummy.originalBodyColor);
@@ -2820,15 +2822,16 @@
             respawnPlayer();
             document.getElementById('you-died-overlay').style.display='none';
             const used=[];
-            const cpuPerTeam = selectedCpuCount / 2;
+            const friendlyCpuCount = selectedCpuCount / 2;
+            const totalRoundCpuCount = selectedCpuCount + 1;
             for(let i=0;i<dummies.length;i++) {
                 const dummy=dummies[i];
-                if (i >= selectedCpuCount) {
+                if (i >= totalRoundCpuCount) {
                     dummy.isAlive = false;
                     dummy.group.visible = false;
                     continue;
                 }
-                const team=i<cpuPerTeam?playerTeam:oppositeTeam(playerTeam);
+                const team=i<friendlyCpuCount?playerTeam:oppositeTeam(playerTeam);
                 const teamUsed=used.filter(p=>p.team===team);
                 const p=getCpuSpawnPosition(teamUsed,team);
                 p.team=team; used.push(p);
@@ -2856,7 +2859,7 @@
             overtimeActive=false;
             overtimeLastWinner=null; overtimeWinStreak=0; matchOver=false;
             roundBanner.style.display='none';
-            while(dummies.length<selectedCpuCount) {
+            while(dummies.length<selectedCpuCount+1) {
                 const p=findOpenPosition(2.2);
                 const cpu=createDummy(p.x,p.z);
                 cpu.area='city'; cpu.spawnCenter=p;
