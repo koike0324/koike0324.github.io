@@ -2384,21 +2384,32 @@
                 let targetDummy = null;
                 let targetIsPlayer = false;
                 if (roundModeActive) {
-                    if (dummy.team !== playerTeam && playerRoundAlive) targetIsPlayer = true;
-                    else {
-                        targetDummy = dummies.filter(other => other !== dummy && other.isAlive && other.team !== dummy.team)
-                            .sort((a,b) =>
-                                Math.hypot(a.group.position.x-dummy.group.position.x,a.group.position.z-dummy.group.position.z) -
-                                Math.hypot(b.group.position.x-dummy.group.position.x,b.group.position.z-dummy.group.position.z)
-                            )[0] || null;
+                    const enemyDummies = dummies.filter(other =>
+                        other !== dummy && other.isAlive && other.team !== dummy.team
+                    );
+                    targetDummy = enemyDummies.sort((a,b) =>
+                        Math.hypot(a.group.position.x-dummy.group.position.x,a.group.position.z-dummy.group.position.z) -
+                        Math.hypot(b.group.position.x-dummy.group.position.x,b.group.position.z-dummy.group.position.z)
+                    )[0] || null;
+                    // 敵CPUは、敵チームCPUとプレイヤーのうち近い相手を狙う。
+                    if (dummy.team !== playerTeam && playerRoundAlive) {
+                        const playerDistance = Math.hypot(playerPos.x-dummy.group.position.x, playerPos.z-dummy.group.position.z);
+                        const cpuDistance = targetDummy
+                            ? Math.hypot(targetDummy.group.position.x-dummy.group.position.x,targetDummy.group.position.z-dummy.group.position.z)
+                            : Infinity;
+                        if (playerDistance <= cpuDistance) {
+                            targetDummy = null;
+                            targetIsPlayer = true;
+                        }
                     }
                 } else targetIsPlayer = !playerDeathPending;
-                const targetX = targetDummy ? targetDummy.group.position.x : playerPos.x;
-                const targetZ = targetDummy ? targetDummy.group.position.z : playerPos.z;
+                const hasTarget = Boolean(targetIsPlayer || targetDummy);
+                const targetX = targetDummy ? targetDummy.group.position.x : targetIsPlayer ? playerPos.x : dummy.group.position.x;
+                const targetZ = targetDummy ? targetDummy.group.position.z : targetIsPlayer ? playerPos.z : dummy.group.position.z;
                 const dx = targetX - dummy.group.position.x;
                 const dz = targetZ - dummy.group.position.z;
                 const distanceToPlayer = Math.hypot(dx, dz);
-                const chasing = Boolean(targetIsPlayer || targetDummy) && distanceToPlayer < 36;
+                const chasing = hasTarget && distanceToPlayer < 36;
                 const aimingAtPlayer = chasing && distanceToPlayer <= 18;
 
                 // 3対3ではCPU同士も敵チームを狙い、倒されたCPUは次ラウンドまで復帰しない
@@ -3109,7 +3120,7 @@
                 } else {
                     modeStatus.textContent = isTraining
                         ? '戦闘訓練：ゲームモード選択を省略してロール選択へ進みます'
-                        : '通常戦闘：爆弾設置・解除またはチームデスマッチを選択してください';
+                        : '通常戦闘：チームデスマッチを選択してCPUとの試合を開始します';
                     startButton.textContent = isTraining ? '訓練を開始' : 'GAME START';
                     startBackButton.hidden = false;
                 }
