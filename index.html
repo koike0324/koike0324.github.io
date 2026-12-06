@@ -207,10 +207,11 @@
         #ammo-display { position: absolute; top: 20px; left: 20px; font-size: 28px; font-weight: bold; color: #000; text-shadow: 1px 1px 2px rgba(255,255,255,0.8); }
         #training-stats { display:none; position:absolute; top:170px; left:20px; z-index:25; padding:8px 11px; border:1px solid rgba(255,255,255,.7); border-radius:8px; background:rgba(4,15,25,.82); color:#fff; font-size:13px; font-weight:800; line-height:1.6; text-shadow:0 1px 2px #000; pointer-events:none; }
         #round-hud { display:none; position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:80; padding:9px 16px; border:1px solid rgba(255,255,255,.55); border-radius:10px; background:rgba(5,12,24,.88); color:#fff; font-size:14px; font-weight:900; text-align:center; white-space:nowrap; pointer-events:none; text-shadow:0 1px 3px #000; }
-        #alive-hud { display:none; position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:79; width:min(460px,calc(100vw - 150px)); min-height:42px; box-sizing:border-box; padding:7px 10px; border:1px solid rgba(255,255,255,.48); border-radius:11px; background:rgba(5,12,24,.88); color:#fff; pointer-events:none; text-shadow:0 1px 3px #000; }
-        #alive-hud-inner { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-        .alive-team { display:flex; align-items:center; gap:6px; min-width:0; }
-        .alive-team.enemy { flex-direction:row-reverse; }
+        #alive-hud { display:none; position:fixed; top:14px; left:0; z-index:79; width:100%; min-height:42px; box-sizing:border-box; padding:0; color:#fff; pointer-events:none; text-shadow:0 1px 3px #000; }
+        #alive-hud-inner { position:relative; display:block; width:100%; min-height:42px; }
+        .alive-team { position:absolute; top:0; display:flex; align-items:center; gap:6px; min-width:0; padding:7px 9px; border:1px solid rgba(255,255,255,.48); border-radius:10px; background:rgba(5,12,24,.9); }
+        .alive-team:not(.enemy) { left:max(150px,calc(50% - 520px)); }
+        .alive-team.enemy { right:max(150px,calc(50% - 520px)); flex-direction:row-reverse; }
         .alive-team-label { font-size:10px; font-weight:900; white-space:nowrap; opacity:.9; }
         .alive-icons { display:flex; align-items:center; gap:4px; flex-wrap:nowrap; }
         .alive-icon { display:grid; place-items:center; width:20px; height:24px; border-radius:6px; font-size:14px; font-weight:1000; line-height:1; background:rgba(255,255,255,.17); border:1px solid rgba(255,255,255,.65); }
@@ -218,7 +219,8 @@
         .alive-icon.red { color:#ffaaa6; border-color:#ff7770; }
         .alive-icon.dead { opacity:.22; filter:grayscale(1); }
         .alive-count { font-size:12px; font-weight:1000; white-space:nowrap; }
-        @media(max-width:520px) { #alive-hud { top:8px; width:min(340px,calc(100vw - 112px)); padding:6px 7px; } .alive-icon { width:16px; height:21px; font-size:12px; } .alive-team-label { font-size:9px; } .alive-team { gap:4px; } .alive-icons { gap:2px; } }
+        @media(max-width:900px) { #alive-hud { top:62px; } .alive-team:not(.enemy) { left:8px; } .alive-team.enemy { right:8px; } }
+        @media(max-width:520px) { #alive-hud { top:58px; } .alive-team { padding:5px 6px; gap:4px; } .alive-icon { width:16px; height:21px; font-size:12px; } .alive-team-label { font-size:9px; } .alive-icons { gap:2px; } .alive-count { font-size:10px; } }
         #round-banner { display:none; position:fixed; left:50%; top:34%; transform:translate(-50%,-50%); z-index:1100; width:min(90vw,460px); padding:18px 22px; border:1px solid rgba(255,255,255,.6); border-radius:14px; background:rgba(5,12,24,.94); color:#fff; font-size:clamp(20px,4vw,30px); font-weight:1000; text-align:center; line-height:1.5; pointer-events:none; text-shadow:0 2px 8px #000; }
         body.training-mode #training-stats { display:block; }
         body.training-mode #dummy-retaliation-toggle { opacity:.55; pointer-events:none; }
