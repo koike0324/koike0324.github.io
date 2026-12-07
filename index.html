@@ -2356,28 +2356,34 @@
             return spawn;
         }
 
-        // ダミーとプレイヤーの間に壁・建物などの障害物があるか確認
-        function hasDummyLineOfSight(dummy, targetDummy = null) {
-            const startX = dummy.group.position.x;
-            const startZ = dummy.group.position.z;
-            const endX = targetDummy ? targetDummy.group.position.x : playerPos.x;
-            const endZ = targetDummy ? targetDummy.group.position.z : playerPos.z;
-            const startY = 1.5;
-            const endY = targetDummy ? targetDummy.group.position.y + 1.5 : playerPos.y;
-            const distance = Math.hypot(endX - startX, endZ - startZ);
-            const steps = Math.max(2, Math.ceil(distance / 0.35));
+        // CPUの銃口から敵の狙点まで、壁・建物に遮られていないか3Dで確認
+        function hasCpuShotPathClear(start, end) {
+            const delta = end.clone().sub(start);
+            const distance = delta.length();
+            const steps = Math.max(2, Math.ceil(distance / 0.2));
             for (let step = 1; step < steps; step++) {
-                const t = step / steps;
-                const x = startX + (endX - startX) * t;
-                const z = startZ + (endZ - startZ) * t;
-                const y = startY + (endY - startY) * t;
+                const point = start.clone().addScaledVector(delta, step / steps);
                 for (const c of colliders) {
-                    if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && y < (c.height ?? 3)) {
-                        return false;
-                    }
+                    const bottom = c.minY ?? 0;
+                    const top = bottom + (c.height ?? 2);
+                    if (point.x > c.minX && point.x < c.maxX &&
+                        point.z > c.minZ && point.z < c.maxZ &&
+                        point.y > bottom && point.y < top) return false;
                 }
             }
             return true;
+        }
+
+        function getCpuTargetCenter(targetDummy = null) {
+            return targetDummy
+                ? new THREE.Vector3(targetDummy.group.position.x, targetDummy.group.position.y + 1.35, targetDummy.group.position.z)
+                : new THREE.Vector3(playerPos.x, playerPos.y - 0.72, playerPos.z);
+        }
+
+        // 敵の中心への実際の射線を確認。2Dの距離判定だけで撃たないようにする
+        function hasDummyLineOfSight(dummy, targetDummy = null) {
+            const muzzle = dummy.group.localToWorld(new THREE.Vector3(0.42, 1.5, 0.78));
+            return hasCpuShotPathClear(muzzle, getCpuTargetCenter(targetDummy));
         }
 
         // CPU用：指定した2地点の間に遮蔽物があるかを調べる
@@ -2494,7 +2500,7 @@
                 const dz = targetZ - dummy.group.position.z;
                 const distanceToPlayer = Math.hypot(dx, dz);
                 const targetVisible = hasTarget && (targetIsPlayer || !!targetDummy)
-                    ? hasLineOfSightPoints(dummy.group.position.x,dummy.group.position.z,targetX,targetZ)
+                    ? hasDummyLineOfSight(dummy, targetDummy)
                     : false;
                 const chasing = hasTarget && distanceToPlayer < 48;
                 const aimingAtPlayer = targetVisible && distanceToPlayer <= 24;
@@ -2507,15 +2513,18 @@
                         if (dummy.attackTimer <= 0) {
                             // 銃口から狙った位置へ弾道を表示。照準のズレで外れることもある。
                             const muzzle = dummy.group.localToWorld(new THREE.Vector3(0.42, 1.5, 0.78));
-                            const targetCenter = targetDummy
-                                ? new THREE.Vector3(targetDummy.group.position.x, targetDummy.group.position.y + 1.35, targetDummy.group.position.z)
-                                : new THREE.Vector3(playerPos.x, playerPos.y - 0.72, playerPos.z);
-                            // 距離にかかわらず少し照準が散るため、全弾命中しない。
-                            const spreadX = (Math.random() - 0.5) * 1.35;
-                            const spreadY = (Math.random() - 0.5) * 0.95;
-                            const aimPoint = targetCenter.clone().add(new THREE.Vector3(spreadX, spreadY, 0));
-                            const hasSight = hasDummyLineOfSight(dummy, targetDummy);
-                            createCpuBulletTrail(muzzle, aimPoint);
+                            const targetCenter = getCpuTargetCenter(targetDummy);
+                            // 狙いの散りは敵に向かう軸と直交する方向へ加え、壁側へ不自然に逸れにくくする。
+                            const toTarget = targetCenter.clone().sub(muzzle);
+                            const horizontalLength = Math.hypot(toTarget.x, toTarget.z) || 1;
+                            const right = new THREE.Vector3(toTarget.z / horizontalLength, 0, -toTarget.x / horizontalLength);
+                            const spreadX = (Math.random() - 0.5) * 1.05;
+                            const spreadY = (Math.random() - 0.5) * 0.7;
+                            const aimPoint = targetCenter.clone().addScaledVector(right, spreadX);
+                            aimPoint.y += spreadY;
+                            // 狙点までの弾道にも遮蔽物判定を行い、壁に当たる弾は表示・命中させない。
+                            const hasSight = hasCpuShotPathClear(muzzle, aimPoint);
+                            if (hasSight) createCpuBulletTrail(muzzle, aimPoint);
                             const missDistance = aimPoint.distanceTo(targetCenter);
                             const shotHits = hasSight && missDistance <= (targetDummy ? 0.48 : 0.52);
                             if (shotHits) {
