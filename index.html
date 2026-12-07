@@ -2453,6 +2453,103 @@
             return best;
         }
 
+        // CPU用の障害物回避ナビゲーション。壁を直進で押し続けず、通れるマスを探索して迂回する。
+        function getCpuNavigationWaypoint(dummy, targetX, targetZ, bounds, delta) {
+            const cellSize = 3;
+            const margin = 1;
+            const minX = bounds.minX + margin;
+            const minZ = bounds.minZ + margin;
+            const width = Math.floor((bounds.maxX - margin - minX) / cellSize) + 1;
+            const height = Math.floor((bounds.maxZ - margin - minZ) / cellSize) + 1;
+            const count = width * height;
+            const toIndex = (x, z) => {
+                const gx = Math.max(0, Math.min(width - 1, Math.round((x - minX) / cellSize)));
+                const gz = Math.max(0, Math.min(height - 1, Math.round((z - minZ) / cellSize)));
+                return gz * width + gx;
+            };
+            const pointAt = index => ({
+                x: minX + (index % width) * cellSize,
+                z: minZ + Math.floor(index / width) * cellSize
+            });
+            const startIndex = toIndex(dummy.group.position.x, dummy.group.position.z);
+            let goalIndex = toIndex(targetX, targetZ);
+            const isOpen = index => {
+                const p = pointAt(index);
+                return !checkCollision(p.x, p.z, 0.78, dummy.group.position.y, dummy.group.position.y + 2.35);
+            };
+            // 目標マスが障害物内なら、その周囲の最も近い通行可能マスを目的地にする。
+            if (!isOpen(goalIndex)) {
+                let nearest = -1, nearestDistance = Infinity;
+                for (let r = 1; r <= 5; r++) {
+                    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+                        const gx = goalIndex % width + dx;
+                        const gz = Math.floor(goalIndex / width) + dz;
+                        if (gx < 0 || gx >= width || gz < 0 || gz >= height) continue;
+                        const candidate = gz * width + gx;
+                        if (!isOpen(candidate)) continue;
+                        const p = pointAt(candidate);
+                        const d = Math.hypot(p.x - targetX, p.z - targetZ);
+                        if (d < nearestDistance) { nearestDistance = d; nearest = candidate; }
+                    }
+                    if (nearest >= 0) break;
+                }
+                if (nearest >= 0) goalIndex = nearest;
+            }
+            const cache = dummy.cpuNavigation;
+            const targetChanged = !cache || Math.hypot(cache.targetX - targetX, cache.targetZ - targetZ) > 4;
+            if (targetChanged) {
+                dummy.cpuNavigation = { targetX, targetZ, path: [], index: 0, timer: 0 };
+            }
+            const nav = dummy.cpuNavigation;
+            nav.timer -= delta;
+            if (nav.timer <= 0 || !nav.path || nav.path.length === 0 || nav.index >= nav.path.length) {
+                nav.timer = 1.1;
+                const parents = new Int32Array(count);
+                parents.fill(-2);
+                const queue = new Int32Array(count);
+                let head = 0, tail = 0;
+                queue[tail++] = startIndex;
+                parents[startIndex] = -1;
+                const directions = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+                while (head < tail && parents[goalIndex] === -2) {
+                    const current = queue[head++];
+                    const cx = current % width;
+                    const cz = Math.floor(current / width);
+                    for (const [dx, dz] of directions) {
+                        const nx = cx + dx, nz = cz + dz;
+                        if (nx < 0 || nx >= width || nz < 0 || nz >= height) continue;
+                        const next = nz * width + nx;
+                        if (parents[next] !== -2 || !isOpen(next)) continue;
+                        // 斜め移動で壁の角をすり抜けないよう、隣接する2方向も空いていることを確認。
+                        if (dx !== 0 && dz !== 0) {
+                            if (!isOpen(cz * width + nx) || !isOpen(nz * width + cx)) continue;
+                        }
+                        parents[next] = current;
+                        queue[tail++] = next;
+                    }
+                }
+                const path = [];
+                if (parents[goalIndex] !== -2) {
+                    let cursor = goalIndex;
+                    while (cursor !== -1 && path.length <= count) {
+                        path.push(pointAt(cursor));
+                        cursor = parents[cursor];
+                    }
+                    path.reverse();
+                }
+                nav.path = path;
+                nav.index = path.length > 1 ? 1 : 0;
+            }
+            if (!nav.path || nav.path.length === 0) return { x: targetX, z: targetZ };
+            while (nav.index < nav.path.length - 1) {
+                const waypoint = nav.path[nav.index];
+                if (Math.hypot(waypoint.x - dummy.group.position.x, waypoint.z - dummy.group.position.z) > 1.35) break;
+                nav.index++;
+            }
+            return nav.path[nav.index] || { x: targetX, z: targetZ };
+        }
+
         function updateDummies(delta) {
             if (trainingMode) return;
             for (const dummy of dummies) {
@@ -2633,9 +2730,13 @@
                     const baseDz = enemyBase.z - dummy.group.position.z;
                     const baseDistance = Math.hypot(baseDx, baseDz);
                     if (baseDistance > 4) {
-                        moveDir = Math.atan2(baseDz, baseDx);
+                        // 最短直線ではなく、中央の大型壁も避ける通行可能ルートを選ぶ。
+                        const waypoint = getCpuNavigationWaypoint(dummy, enemyBase.x, enemyBase.z, areaBounds, delta);
+                        const routeDx = waypoint.x - dummy.group.position.x;
+                        const routeDz = waypoint.z - dummy.group.position.z;
+                        moveDir = Math.atan2(routeDz, routeDx);
                         moveSpeed = 0.15;
-                        dummy.group.rotation.y = Math.atan2(baseDx, baseDz);
+                        dummy.group.rotation.y = Math.atan2(routeDx, routeDz);
                     } else {
                         // 陣地に到着したら周囲を警戒しながら小さく移動する
                         dummy.wanderTimer += delta;
