@@ -1,4 +1,4 @@
-export class Lobby {
+export class RoomHub {
  constructor(ctx,env){this.ctx=ctx;this.env=env;}
  async fetch(request){
   if(request.headers.get("Upgrade")!=="websocket")return new Response("WebSocket endpoint",{status:426});
@@ -53,4 +53,4 @@ export class Lobby {
  async webSocketClose(ws){const a=ws.deserializeAttachment();if(a)await this.remove(ws,a.id,a.code);}
  async webSocketError(ws){const a=ws.deserializeAttachment();if(a)await this.remove(ws,a.id,a.code);}
 }
-export default {async fetch(request,env){const url=new URL(request.url);if(url.pathname!=="/ws")return new Response("FPS P2P signaling server is running.");const id=env.LOBBY.idFromName("global-fps-lobby");return env.LOBBY.get(id).fetch(request);}};
+export default {async fetch(request,env){const url=new URL(request.url);if(url.pathname!=="/ws")return new Response("FPS P2P signaling server is running.");const id=env.ROOMS.idFromName("global-room-hub");return env.ROOMS.get(id).fetch(request);}};
