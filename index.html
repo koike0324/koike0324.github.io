@@ -1348,15 +1348,6 @@
             rightLeg.position.set(0.15, 0.45, 0);
             dummyGroup.add(rightLeg);
 
-            // スキル発動中に表示するシールドエフェクト
-            const skillAura = new THREE.Mesh(
-                new THREE.SphereGeometry(1.25, 14, 12),
-                new THREE.MeshBasicMaterial({color:0x55dfff, transparent:true, opacity:0.2, wireframe:true})
-            );
-            skillAura.position.y = 1.15;
-            skillAura.visible = false;
-            dummyGroup.add(skillAura);
-
             scene.add(dummyGroup);
             return {
                 group: dummyGroup,
@@ -1366,13 +1357,11 @@
                 rightArm: rightArm,
                 leftLeg: leftLeg,
                 rightLeg: rightLeg,
-                skillAura: skillAura,
-                // CPUごとに4種類のスキルから1つをランダムで割り当てる
-                cpuSkill: ['rush','scan','heal','shield'][Math.floor(Math.random() * 4)],
-                skillCooldown: 4 + Math.random() * 8,
+                // プレイヤーと同じ4ロールからランダムで1つ選ぶ
+                cpuSkill: ['duelist','initiator','sentinel','controller'][Math.floor(Math.random() * 4)],
+                skillCooldown: 3 + Math.random() * 5,
                 rushTimer: 0,
                 scanTimer: 0,
-                shieldTimer: 0,
                 moveDir: Math.random() * Math.PI * 2,
                 wanderTimer: 0,
                 wanderInterval: 3 + Math.random() * 3,
@@ -2219,7 +2208,6 @@
                     actualDamage = Math.max(1, Math.round(pelletDamage * (1 - (hit.distance - 10) / 18)));
                 }
                 if (hit.object === dummy.head && !isHeadshotWeapon) actualDamage = Math.min(100, Math.round(actualDamage * 1.5));
-                if (dummy.shieldTimer > 0) actualDamage = Math.max(1, Math.round(actualDamage * 0.55));
                 dummy.health -= actualDamage;
                 dummy.hitFlashTimer = dummy.hitFlashDuration;
                 damagedDummies.set(dummy, (damagedDummies.get(dummy) || 0) + actualDamage);
@@ -2573,8 +2561,6 @@
                 dummy.skillCooldown = Math.max(0, (dummy.skillCooldown || 0) - delta);
                 dummy.rushTimer = Math.max(0, (dummy.rushTimer || 0) - delta);
                 dummy.scanTimer = Math.max(0, (dummy.scanTimer || 0) - delta);
-                dummy.shieldTimer = Math.max(0, (dummy.shieldTimer || 0) - delta);
-                if (dummy.skillAura) dummy.skillAura.visible = dummy.shieldTimer > 0;
                 if (!dummy.isAlive) {
                     if (roundModeActive) continue;
                     dummy.respawnTimer = Math.max(0, dummy.respawnTimer - delta);
@@ -2650,23 +2636,39 @@
                     : false;
                 const chasing = hasTarget && distanceToPlayer < 48;
 
-                // CPUは割り当てられたスキルを状況に応じて自動発動する（種類はCPUごとにランダム）。
+                // プレイヤーと同じロールスキルをCPUも自動発動する。
                 if (roundModeActive && dummy.skillCooldown <= 0) {
                     const canTrigger = Math.random() < delta * 0.85;
-                    if (canTrigger && dummy.cpuSkill === 'rush' &&
-                        ((targetVisible && distanceToPlayer > 9) || (!hasTarget && true))) {
-                        dummy.rushTimer = 2.2;
-                        dummy.skillCooldown = 19;
-                    } else if (canTrigger && dummy.cpuSkill === 'scan' && !targetVisible) {
+                    if (dummy.cpuSkill === 'duelist' && canTrigger && hasTarget && distanceToPlayer > 7) {
+                        // ラッシュ：短時間だけ前方へ素早く踏み込む
+                        dummy.rushTimer = 0.65;
+                        dummy.skillCooldown = roleDefinitions.duelist.cooldown;
+                    } else if (dummy.cpuSkill === 'initiator' && canTrigger && !targetVisible) {
+                        // 索敵パルス：一定時間だけ視野と索敵距離を拡大
                         dummy.scanTimer = 5.5;
-                        dummy.skillCooldown = 22;
-                    } else if (dummy.cpuSkill === 'heal' && dummy.health <= 68) {
-                        dummy.health = Math.min(dummy.maxHealth, dummy.health + 32);
-                        dummy.skillCooldown = 24;
-                        dummy.hitFlashTimer = 0;
-                    } else if (canTrigger && dummy.cpuSkill === 'shield' && targetVisible && distanceToPlayer < 28) {
-                        dummy.shieldTimer = 4.5;
-                        dummy.skillCooldown = 23;
+                        dummy.skillCooldown = roleDefinitions.initiator.cooldown;
+                    } else if (dummy.cpuSkill === 'sentinel' && dummy.health <= dummy.maxHealth - 1) {
+                        // 応急処置：プレイヤーと同じ最大35回復
+                        const beforeHeal = dummy.health;
+                        dummy.health = Math.min(dummy.maxHealth, dummy.health + 35);
+                        if (dummy.health > beforeHeal) dummy.skillCooldown = roleDefinitions.sentinel.cooldown;
+                    } else if (dummy.cpuSkill === 'controller' && canTrigger && hasTarget) {
+                        // スモーク：敵方向の少し手前に4秒間煙幕を置く
+                        const length = Math.min(8, Math.max(3, distanceToPlayer * 0.45));
+                        const smokeX = dummy.group.position.x + (dx / Math.max(1, distanceToPlayer)) * length;
+                        const smokeZ = dummy.group.position.z + (dz / Math.max(1, distanceToPlayer)) * length;
+                        const smoke = new THREE.Mesh(
+                            new THREE.SphereGeometry(4.2, 18, 14),
+                            new THREE.MeshBasicMaterial({color:0x20242b, transparent:false, opacity:1, depthWrite:true, side:THREE.DoubleSide})
+                        );
+                        smoke.position.set(smokeX, Math.max(2.5, getGroundHeightAt(smokeX, smokeZ) + 2.5), smokeZ);
+                        scene.add(smoke);
+                        setTimeout(() => {
+                            scene.remove(smoke);
+                            smoke.geometry.dispose();
+                            smoke.material.dispose();
+                        }, 4000);
+                        dummy.skillCooldown = roleDefinitions.controller.cooldown;
                     }
                 }
                 const aimingAtPlayer = targetVisible && distanceToPlayer <= 24;
@@ -2822,7 +2824,7 @@
                 }
 
                 // ラッシュ中だけ短時間加速。通常時の移動速度は全体的に少し抑える。
-                if (dummy.rushTimer > 0) moveSpeed *= 1.28;
+                if (dummy.rushTimer > 0) moveSpeed *= 1.8;
                 let newX = dummy.group.position.x + Math.cos(moveDir) * moveSpeed * delta * 60;
                 let newZ = dummy.group.position.z + Math.sin(moveDir) * moveSpeed * delta * 60;
                 newX = Math.max(areaBounds.minX + 1, Math.min(newX, areaBounds.maxX - 1));
