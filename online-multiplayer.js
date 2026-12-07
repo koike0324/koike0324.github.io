@@ -75,7 +75,7 @@ async function enter(action,code){
 $("online-open-button")?.addEventListener("click",()=>{panel.style.display=panel.style.display==="block"?"none":"block";});
 $("online-close")?.addEventListener("click",()=>{panel.style.display="none";});
 $("online-create")?.addEventListener("click",()=>enter("create"));
-$("online-join")?.addEventListener("click",()=>{const c=(codeInput.value||"").trim();if(!/^\\d{6}$/.test(c))return status("6桁のルームコードを入力してください。");enter("join",c);});
+$("online-join")?.addEventListener("click",()=>{const c=(codeInput.value||"").trim();if(!/^\d{6}$/.test(c))return status("6桁のルームコードを入力してください。");enter("join",c);});
 $("online-match")?.addEventListener("click",()=>enter("match"));
 window.FPSOnlineClient={sendEvent:p=>{const s=JSON.stringify(p);for(const [id,pc] of peers)if((!p.targetId||p.targetId===id)&&pc._fpsChannel?.readyState==="open")try{pc._fpsChannel.send(s);}catch{}},getRoomCode:()=>roomCode};
 // ラグ対策：プレイヤー状態を毎秒20回送信。
