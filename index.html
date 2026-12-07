@@ -1369,7 +1369,13 @@
                 originalBodyColor: 0x4488ff,
                 attackTimer: 1.5 + Math.random() * 2,
                 attackPose: 0,
-                shootPoseTimer: 0
+                shootPoseTimer: 0,
+                aiSlot: 0,
+                lastKnownTarget: null,
+                targetMemoryTimer: 0,
+                strafeDirection: Math.random() < 0.5 ? -1 : 1,
+                tacticalTimer: Math.random() * 1.5,
+                coverPosition: null
             };
         }
 
@@ -2374,6 +2380,51 @@
             return true;
         }
 
+        // CPU用：指定した2地点の間に遮蔽物があるかを調べる
+        function hasLineOfSightPoints(fromX, fromZ, toX, toZ) {
+            const distance = Math.hypot(toX - fromX, toZ - fromZ);
+            const steps = Math.max(2, Math.ceil(distance / 0.35));
+            for (let step = 1; step < steps; step++) {
+                const t = step / steps;
+                const x = fromX + (toX - fromX) * t;
+                const z = fromZ + (toZ - fromZ) * t;
+                for (const c of colliders) {
+                    if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && 1.5 < (c.height ?? 3)) return false;
+                }
+            }
+            return true;
+        }
+
+        // 体力が少ないCPUは、敵との間に建物・箱が入る位置へ退避する
+        function findCpuCoverPosition(dummy, targetX, targetZ) {
+            let best = null;
+            let bestScore = Infinity;
+            for (const c of colliders) {
+                const cx = (c.minX + c.maxX) * 0.5;
+                const cz = (c.minZ + c.maxZ) * 0.5;
+                const awayX = cx - targetX;
+                const awayZ = cz - targetZ;
+                const length = Math.hypot(awayX, awayZ) || 1;
+                const ux = awayX / length, uz = awayZ / length;
+                const candidates = [
+                    { x: cx + ux * 2.2, z: cz + uz * 2.2 },
+                    { x: cx - uz * 2.2, z: cz + ux * 2.2 },
+                    { x: cx + uz * 2.2, z: cz - ux * 2.2 },
+                    { x: cx - ux * 2.2, z: cz - uz * 2.2 }
+                ];
+                for (const p of candidates) {
+                    const bounds = AREA_BOUNDS[dummy.area] || DUMMY_BOUNDS;
+                    if (p.x < bounds.minX + 1 || p.x > bounds.maxX - 1 || p.z < bounds.minZ + 1 || p.z > bounds.maxZ - 1) continue;
+                    if (checkCollision(p.x, p.z, 0.55, 0, 2.35)) continue;
+                    if (hasLineOfSightPoints(p.x, p.z, targetX, targetZ)) continue;
+                    const score = Math.hypot(p.x - dummy.group.position.x, p.z - dummy.group.position.z) +
+                        Math.hypot(p.x - targetX, p.z - targetZ) * 0.12;
+                    if (score < bestScore) { bestScore = score; best = p; }
+                }
+            }
+            return best;
+        }
+
         function updateDummies(delta) {
             if (trainingMode) return;
             for (const dummy of dummies) {
@@ -2398,34 +2449,55 @@
 
                 let targetDummy = null;
                 let targetIsPlayer = false;
+                let targetObject = null;
                 if (roundModeActive) {
-                    const enemyDummies = dummies.filter(other =>
+                    const candidates = dummies.filter(other =>
                         other !== dummy && other.isAlive && other.team !== dummy.team
-                    );
-                    targetDummy = enemyDummies.sort((a,b) =>
-                        Math.hypot(a.group.position.x-dummy.group.position.x,a.group.position.z-dummy.group.position.z) -
-                        Math.hypot(b.group.position.x-dummy.group.position.x,b.group.position.z-dummy.group.position.z)
-                    )[0] || null;
-                    // 敵CPUは、敵チームCPUとプレイヤーのうち近い相手を狙う。
+                    ).map(other => ({ object: other, x: other.group.position.x, z: other.group.position.z, isPlayer: false }));
                     if (dummy.team !== playerTeam && playerRoundAlive) {
-                        const playerDistance = Math.hypot(playerPos.x-dummy.group.position.x, playerPos.z-dummy.group.position.z);
-                        const cpuDistance = targetDummy
-                            ? Math.hypot(targetDummy.group.position.x-dummy.group.position.x,targetDummy.group.position.z-dummy.group.position.z)
-                            : Infinity;
-                        if (playerDistance <= cpuDistance) {
-                            targetDummy = null;
-                            targetIsPlayer = true;
-                        }
+                        candidates.push({ object: null, x: playerPos.x, z: playerPos.z, isPlayer: true });
                     }
-                } else targetIsPlayer = !playerDeathPending;
-                const hasTarget = Boolean(targetIsPlayer || targetDummy);
-                const targetX = targetDummy ? targetDummy.group.position.x : targetIsPlayer ? playerPos.x : dummy.group.position.x;
-                const targetZ = targetDummy ? targetDummy.group.position.z : targetIsPlayer ? playerPos.z : dummy.group.position.z;
+                    // 見えている敵を優先し、見失った直後は最後に見た位置を短時間だけ追う
+                    const visible = candidates
+                        .filter(t => Math.hypot(t.x-dummy.group.position.x,t.z-dummy.group.position.z) <= 48 &&
+                            hasLineOfSightPoints(dummy.group.position.x,dummy.group.position.z,t.x,t.z))
+                        .sort((a,b) =>
+                            Math.hypot(a.x-dummy.group.position.x,a.z-dummy.group.position.z) -
+                            Math.hypot(b.x-dummy.group.position.x,b.z-dummy.group.position.z)
+                        );
+                    if (visible.length) {
+                        targetObject = visible[0].object;
+                        targetDummy = targetObject;
+                        targetIsPlayer = visible[0].isPlayer;
+                        dummy.lastKnownTarget = { x: visible[0].x, z: visible[0].z };
+                        dummy.targetMemoryTimer = 2.8;
+                    } else if (dummy.lastKnownTarget && dummy.targetMemoryTimer > 0) {
+                        dummy.targetMemoryTimer = Math.max(0, dummy.targetMemoryTimer - delta);
+                    } else {
+                        dummy.lastKnownTarget = null;
+                    }
+                } else {
+                    targetIsPlayer = !playerDeathPending;
+                    if (targetIsPlayer) {
+                        dummy.lastKnownTarget = { x: playerPos.x, z: playerPos.z };
+                        dummy.targetMemoryTimer = 1.5;
+                    }
+                }
+                const hasTarget = Boolean(targetIsPlayer || targetDummy || dummy.lastKnownTarget);
+                const targetX = targetDummy ? targetDummy.group.position.x :
+                    targetIsPlayer ? playerPos.x :
+                    dummy.lastKnownTarget ? dummy.lastKnownTarget.x : dummy.group.position.x;
+                const targetZ = targetDummy ? targetDummy.group.position.z :
+                    targetIsPlayer ? playerPos.z :
+                    dummy.lastKnownTarget ? dummy.lastKnownTarget.z : dummy.group.position.z;
                 const dx = targetX - dummy.group.position.x;
                 const dz = targetZ - dummy.group.position.z;
                 const distanceToPlayer = Math.hypot(dx, dz);
-                const chasing = hasTarget && distanceToPlayer < 36;
-                const aimingAtPlayer = chasing && distanceToPlayer <= 18;
+                const targetVisible = hasTarget && (targetIsPlayer || !!targetDummy)
+                    ? hasLineOfSightPoints(dummy.group.position.x,dummy.group.position.z,targetX,targetZ)
+                    : false;
+                const chasing = hasTarget && distanceToPlayer < 48;
+                const aimingAtPlayer = targetVisible && distanceToPlayer <= 24;
 
                 // 3対3ではCPU同士も敵チームを狙い、倒されたCPUは次ラウンドまで復帰しない
                 if (chasing) {
@@ -2472,22 +2544,81 @@
                 dummy.attackPose += (poseTarget - dummy.attackPose) * Math.min(1, delta * 5);
 
                 let moveDir = dummy.moveDir;
-                let moveSpeed = 0.08;
-                if (chasing && distanceToPlayer > 9) {
+                let moveSpeed = 0.075;
+                const areaBounds = AREA_BOUNDS[dummy.area] || DUMMY_BOUNDS;
+                dummy.tacticalTimer = Math.max(0, (dummy.tacticalTimer || 0) - delta);
+
+                // 被弾中・瀕死なら遮蔽物へ下がり、回復や再攻撃の時間を作る
+                const shouldTakeCover = hasTarget && distanceToPlayer < 30 &&
+                    (dummy.health <= 42 || dummy.hitFlashTimer > 0.04);
+                if (shouldTakeCover && (!dummy.coverPosition || dummy.tacticalTimer <= 0)) {
+                    dummy.coverPosition = findCpuCoverPosition(dummy, targetX, targetZ);
+                    dummy.tacticalTimer = 1.2 + Math.random() * 0.8;
+                }
+                if (dummy.coverPosition) {
+                    const coverDx = dummy.coverPosition.x - dummy.group.position.x;
+                    const coverDz = dummy.coverPosition.z - dummy.group.position.z;
+                    if (Math.hypot(coverDx, coverDz) > 1.2) {
+                        moveDir = Math.atan2(coverDz, coverDx);
+                        moveSpeed = 0.17;
+                    } else {
+                        moveSpeed = 0;
+                    }
+                    if (!shouldTakeCover && dummy.health > 55) dummy.coverPosition = null;
+                } else if (chasing && targetVisible) {
+                    const angleToTarget = Math.atan2(dz, dx);
+                    if (distanceToPlayer > 15) {
+                        // 味方と同じ直線に固まらず、CPUごとに角度をずらして側面から接近
+                        const flank = ((dummy.aiSlot % 3) - 1) * 0.42;
+                        moveDir = angleToTarget + flank;
+                        moveSpeed = 0.16;
+                    } else if (distanceToPlayer < 7) {
+                        moveDir = angleToTarget + Math.PI;
+                        moveSpeed = 0.13;
+                    } else {
+                        // 中距離では左右に移動して狙いを定めにくくする
+                        moveDir = angleToTarget + Math.PI / 2 * dummy.strafeDirection;
+                        moveSpeed = 0.105;
+                        if (dummy.tacticalTimer <= 0) {
+                            if (Math.random() < 0.35) dummy.strafeDirection *= -1;
+                            dummy.tacticalTimer = 0.8 + Math.random() * 1.1;
+                        }
+                    }
+                } else if (chasing && dummy.lastKnownTarget) {
+                    // 遮蔽物で敵を見失っても、最後に見た場所まで進んで再発見を試みる
                     moveDir = Math.atan2(dz, dx);
-                    moveSpeed = 0.14;
-                } else if (chasing) {
-                    moveSpeed = 0;
+                    moveSpeed = distanceToPlayer > 3 ? 0.12 : 0;
+                    dummy.coverPosition = null;
                 } else {
+                    dummy.coverPosition = null;
                     dummy.wanderTimer += delta;
                     if (dummy.wanderTimer > dummy.wanderInterval) {
                         dummy.moveDir = Math.random() * Math.PI * 2;
-                        dummy.wanderInterval = 2 + Math.random() * 4;
+                        dummy.wanderInterval = 2 + Math.random() * 3;
                         dummy.wanderTimer = 0;
                     }
+                    moveDir = dummy.moveDir;
                 }
 
-                const areaBounds = AREA_BOUNDS[dummy.area] || DUMMY_BOUNDS;
+                // 味方同士が重ならないように軽く押し広げる
+                let separationX = 0, separationZ = 0;
+                for (const ally of dummies) {
+                    if (ally === dummy || !ally.isAlive || ally.team !== dummy.team) continue;
+                    const ax = dummy.group.position.x - ally.group.position.x;
+                    const az = dummy.group.position.z - ally.group.position.z;
+                    const d = Math.hypot(ax, az);
+                    if (d > 0.001 && d < 2.8) {
+                        const force = (2.8 - d) / 2.8;
+                        separationX += ax / d * force;
+                        separationZ += az / d * force;
+                    }
+                }
+                if (Math.hypot(separationX, separationZ) > 0.05) {
+                    moveDir = Math.atan2(Math.sin(moveDir) * moveSpeed + separationZ * 0.10,
+                        Math.cos(moveDir) * moveSpeed + separationX * 0.10);
+                    moveSpeed = Math.min(0.19, moveSpeed + Math.hypot(separationX,separationZ) * 0.035);
+                }
+
                 let newX = dummy.group.position.x + Math.cos(moveDir) * moveSpeed * delta * 60;
                 let newZ = dummy.group.position.z + Math.sin(moveDir) * moveSpeed * delta * 60;
                 newX = Math.max(areaBounds.minX + 1, Math.min(newX, areaBounds.maxX - 1));
@@ -2503,8 +2634,9 @@
                     dummy.group.position.x = moved.x;
                     dummy.group.position.z = moved.z;
                     if (!didMove && !chasing) dummy.moveDir = Math.random() * Math.PI * 2;
-                    else if (didMove && !chasing) dummy.group.rotation.y = moveDir;
+                    else if (didMove && !aimingAtPlayer) dummy.group.rotation.y = moveDir;
                 }
+                if (aimingAtPlayer) dummy.group.rotation.y = Math.atan2(dx, dz);
 
                 dummy.group.position.y = getGroundHeightAt(dummy.group.position.x,dummy.group.position.z);
                 const walkCycle = (Date.now() * 0.01) % (Math.PI * 2);
@@ -2862,7 +2994,7 @@
             while(dummies.length<selectedCpuCount+1) {
                 const p=findOpenPosition(2.2);
                 const cpu=createDummy(p.x,p.z);
-                cpu.area='city'; cpu.spawnCenter=p;
+                cpu.area='city'; cpu.spawnCenter=p; cpu.aiSlot=dummies.length;
                 dummies.push(cpu);
             }
             assignRoundTeams();
