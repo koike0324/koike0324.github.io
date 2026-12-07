@@ -2380,7 +2380,29 @@
                 : new THREE.Vector3(playerPos.x, playerPos.y - 0.72, playerPos.z);
         }
 
-        // 敵の中心への実際の射線を確認。2Dの距離判定だけで撃たないようにする
+        // CPUの視覚：距離・正面の視野角・遮蔽物の3条件で相手を認識する
+        function canCpuSeeTarget(dummy, targetDummy = null, targetPosition = null) {
+            const targetCenter = targetPosition
+                ? new THREE.Vector3(targetPosition.x, targetPosition.y - 0.72, targetPosition.z)
+                : getCpuTargetCenter(targetDummy);
+            const eye = dummy.group.localToWorld(new THREE.Vector3(0, 1.58, 0));
+            const dx = targetCenter.x - eye.x;
+            const dz = targetCenter.z - eye.z;
+            const distance = Math.hypot(dx, dz);
+            const maxVisionDistance = 38;
+            const halfFovCos = Math.cos(55 * Math.PI / 180);
+            if (distance > maxVisionDistance || distance < 1.2) return false;
+
+            // rotation.y の正面方向（ローカル+Z）と相手への方向を比較
+            const forwardX = Math.sin(dummy.group.rotation.y);
+            const forwardZ = Math.cos(dummy.group.rotation.y);
+            const facingDot = (forwardX * dx + forwardZ * dz) / distance;
+            if (facingDot < halfFovCos) return false;
+
+            return hasCpuShotPathClear(eye, targetCenter);
+        }
+
+        // 射撃用の銃口から狙点までの遮蔽物判定
         function hasDummyLineOfSight(dummy, targetDummy = null) {
             const muzzle = dummy.group.localToWorld(new THREE.Vector3(0.42, 1.5, 0.78));
             return hasCpuShotPathClear(muzzle, getCpuTargetCenter(targetDummy));
@@ -2465,8 +2487,7 @@
                     }
                     // 見えている敵を優先し、見失った直後は最後に見た位置を短時間だけ追う
                     const visible = candidates
-                        .filter(t => Math.hypot(t.x-dummy.group.position.x,t.z-dummy.group.position.z) <= 48 &&
-                            hasLineOfSightPoints(dummy.group.position.x,dummy.group.position.z,t.x,t.z))
+                        .filter(t => canCpuSeeTarget(dummy, t.object, t.isPlayer ? playerPos : null))
                         .sort((a,b) =>
                             Math.hypot(a.x-dummy.group.position.x,a.z-dummy.group.position.z) -
                             Math.hypot(b.x-dummy.group.position.x,b.z-dummy.group.position.z)
@@ -2483,10 +2504,16 @@
                         dummy.lastKnownTarget = null;
                     }
                 } else {
-                    targetIsPlayer = !playerDeathPending;
-                    if (targetIsPlayer) {
+                    // 通常戦では、プレイヤーが視界に入ったときだけ位置を記憶する
+                    const playerVisible = !playerDeathPending && canCpuSeeTarget(dummy, null, playerPos);
+                    targetIsPlayer = playerVisible;
+                    if (playerVisible) {
                         dummy.lastKnownTarget = { x: playerPos.x, z: playerPos.z };
-                        dummy.targetMemoryTimer = 1.5;
+                        dummy.targetMemoryTimer = 2.8;
+                    } else if (dummy.lastKnownTarget && dummy.targetMemoryTimer > 0) {
+                        dummy.targetMemoryTimer = Math.max(0, dummy.targetMemoryTimer - delta);
+                    } else {
+                        dummy.lastKnownTarget = null;
                     }
                 }
                 const hasTarget = Boolean(targetIsPlayer || targetDummy || dummy.lastKnownTarget);
@@ -2500,7 +2527,7 @@
                 const dz = targetZ - dummy.group.position.z;
                 const distanceToPlayer = Math.hypot(dx, dz);
                 const targetVisible = hasTarget && (targetIsPlayer || !!targetDummy)
-                    ? hasDummyLineOfSight(dummy, targetDummy)
+                    ? canCpuSeeTarget(dummy, targetDummy, targetIsPlayer ? playerPos : null)
                     : false;
                 const chasing = hasTarget && distanceToPlayer < 48;
                 const aimingAtPlayer = targetVisible && distanceToPlayer <= 24;
