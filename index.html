@@ -1339,6 +1339,17 @@
             gunGrip.position.set(0.42, 1.29, 0.22);
             gunGrip.rotation.x = -0.18;
             dummyGroup.add(gunGrip);
+            // 武器種ごとの見た目を切り替える追加パーツ
+            const gunStock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.32), gunMat);
+            gunStock.position.set(0.42, 1.48, 0.02);
+            dummyGroup.add(gunStock);
+            const gunScope = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.28, 10), gunMat);
+            gunScope.rotation.x = Math.PI / 2;
+            gunScope.position.set(0.42, 1.61, 0.38);
+            dummyGroup.add(gunScope);
+            const gunPump = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.3), new THREE.MeshStandardMaterial({color:0x806548, roughness:0.8}));
+            gunPump.position.set(0.42, 1.43, 0.57);
+            dummyGroup.add(gunPump);
 
             const legMat = new THREE.MeshStandardMaterial({color: 0x222222});
             const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.9, 0.2), legMat);
@@ -1357,6 +1368,13 @@
                 rightArm: rightArm,
                 leftLeg: leftLeg,
                 rightLeg: rightLeg,
+                gunBody: gunBody,
+                gunBarrel: gunBarrel,
+                gunGrip: gunGrip,
+                gunStock: gunStock,
+                gunScope: gunScope,
+                gunPump: gunPump,
+                cpuWeapon: 'rifle',
                 // プレイヤーと同じ4ロールからランダムで1つ選ぶ
                 cpuSkill: ['duelist','initiator','sentinel','controller'][Math.floor(Math.random() * 4)],
                 skillCooldown: 3 + Math.random() * 5,
@@ -1382,6 +1400,49 @@
                 tacticalTimer: Math.random() * 1.5,
                 coverPosition: null
             };
+        }
+
+        // 攻め方に合わせてCPUの武器と射撃性能を個別設定する
+        const CPU_LOADOUTS = {
+            assault:    { weapon:'rifle',   damage:9,  interval:0.82, range:34, spread:0.34, hitRadius:0.48 },
+            flanker:    { weapon:'pistol',  damage:11, interval:0.72, range:22, spread:0.27, hitRadius:0.50 },
+            marksman:   { weapon:'sniper',  damage:20, interval:1.75, range:58, spread:0.12, hitRadius:0.46 },
+            breacher:   { weapon:'shotgun', damage:17, interval:1.12, range:12, spread:0.62, hitRadius:0.58 },
+            support:    { weapon:'rifle',   damage:8,  interval:1.02, range:30, spread:0.24, hitRadius:0.48 },
+            skirmisher: { weapon:'shotgun', damage:13, interval:1.28, range:10, spread:0.52, hitRadius:0.56 }
+        };
+        function configureCpuLoadout(dummy) {
+            const patterns = ['assault','flanker','marksman','breacher','support','skirmisher'];
+            const pattern = patterns[Math.abs(dummy.aiSlot || 0) % patterns.length];
+            const loadout = CPU_LOADOUTS[pattern];
+            dummy.attackPattern = pattern;
+            dummy.cpuWeapon = loadout.weapon;
+            dummy.cpuWeaponStats = loadout;
+            // いったん全パーツを隠し、武器に必要な形だけ表示
+            dummy.gunBody.visible = true;
+            dummy.gunBarrel.visible = true;
+            dummy.gunGrip.visible = true;
+            dummy.gunStock.visible = dummy.cpuWeapon === 'rifle' || dummy.cpuWeapon === 'sniper';
+            dummy.gunScope.visible = dummy.cpuWeapon === 'sniper';
+            dummy.gunPump.visible = dummy.cpuWeapon === 'shotgun';
+            if (dummy.cpuWeapon === 'pistol') {
+                dummy.gunBody.scale.set(0.82, 0.82, 0.68);
+                dummy.gunBarrel.scale.set(0.8, 0.8, 0.72);
+                dummy.gunBarrel.position.z = 0.68;
+            } else if (dummy.cpuWeapon === 'rifle') {
+                dummy.gunBody.scale.set(1, 1, 1.35);
+                dummy.gunBarrel.scale.set(1, 1, 1.45);
+                dummy.gunBarrel.position.z = 0.91;
+            } else if (dummy.cpuWeapon === 'sniper') {
+                dummy.gunBody.scale.set(1.05, 0.9, 1.8);
+                dummy.gunBarrel.scale.set(1, 1, 2.15);
+                dummy.gunBarrel.position.z = 1.08;
+            } else {
+                dummy.gunBody.scale.set(1.18, 1.15, 1.2);
+                dummy.gunBarrel.scale.set(1.35, 1.35, 0.8);
+                dummy.gunBarrel.position.z = 0.72;
+            }
+            dummy.attackTimer = 0.5 + Math.random() * loadout.interval;
         }
 
         // 3エリアの範囲。プレイヤーはこの外周を越えられない
@@ -1457,6 +1518,7 @@
             const pos = findAreaCenterSpawn(area, 1.2);
             const dummy = createDummy(pos.x, pos.z);
             dummy.aiSlot = dummies.length;
+            configureCpuLoadout(dummy);
             dummy.group.position.y = getGroundHeightAt(pos.x,pos.z);
             dummy.area = area;
             dummy.spawnCenter = pos;
@@ -2672,7 +2734,8 @@
                         dummy.skillCooldown = roleDefinitions.controller.cooldown;
                     }
                 }
-                const aimingAtPlayer = targetVisible && distanceToPlayer <= 24;
+                const cpuStats = dummy.cpuWeaponStats || CPU_LOADOUTS.assault;
+                const aimingAtPlayer = targetVisible && distanceToPlayer <= cpuStats.range;
 
                 // 3対3ではCPU同士も敵チームを狙い、倒されたCPUは次ラウンドまで復帰しない
                 if (chasing) {
@@ -2681,28 +2744,29 @@
                         dummy.attackTimer -= delta;
                         if (dummy.attackTimer <= 0) {
                             // 銃口から狙った位置へ弾道を表示。照準のズレで外れることもある。
-                            const muzzle = dummy.group.localToWorld(new THREE.Vector3(0.42, 1.5, 0.78));
+                            const muzzle = dummy.group.localToWorld(new THREE.Vector3(0.42, 1.5, dummy.cpuWeapon === 'sniper' ? 1.18 : dummy.cpuWeapon === 'rifle' ? 0.98 : 0.78));
                             const targetCenter = getCpuTargetCenter(targetDummy);
-                            // 狙いの散りは敵に向かう軸と直交する方向へ加え、壁側へ不自然に逸れにくくする。
+                            // 武器ごとに命中精度と散り方を変える
                             const toTarget = targetCenter.clone().sub(muzzle);
                             const horizontalLength = Math.hypot(toTarget.x, toTarget.z) || 1;
                             const right = new THREE.Vector3(toTarget.z / horizontalLength, 0, -toTarget.x / horizontalLength);
-                            const spreadX = (Math.random() - 0.5) * 1.05;
-                            const spreadY = (Math.random() - 0.5) * 0.7;
+                            const spreadX = (Math.random() - 0.5) * cpuStats.spread;
+                            const spreadY = (Math.random() - 0.5) * cpuStats.spread * 0.65;
                             const aimPoint = targetCenter.clone().addScaledVector(right, spreadX);
                             aimPoint.y += spreadY;
                             // 狙点までの弾道にも遮蔽物判定を行い、壁に当たる弾は表示・命中させない。
                             const hasSight = hasCpuShotPathClear(muzzle, aimPoint);
                             if (hasSight) createCpuBulletTrail(muzzle, aimPoint);
                             const missDistance = aimPoint.distanceTo(targetCenter);
-                            const shotHits = hasSight && missDistance <= (targetDummy ? 0.48 : 0.52);
+                            const closeRangeBonus = dummy.cpuWeapon === 'shotgun' && distanceToPlayer < 6 ? 0.12 : 0;
+                            const shotHits = hasSight && missDistance <= cpuStats.hitRadius + closeRangeBonus;
                             if (shotHits) {
                                 if (targetIsPlayer) {
-                                    playerHP = Math.max(0, playerHP - 13);
+                                    playerHP = Math.max(0, playerHP - cpuStats.damage);
                                     updatePlayerHealthUI();
                                     if (playerHP <= 0 && !playerDeathPending) handlePlayerRoundDeath();
                                 } else if (targetDummy && targetDummy.isAlive) {
-                                    targetDummy.health = Math.max(0, targetDummy.health - 13);
+                                    targetDummy.health = Math.max(0, targetDummy.health - cpuStats.damage);
                                     targetDummy.hitFlashTimer = targetDummy.hitFlashDuration;
                                     if (targetDummy.health <= 0) {
                                         targetDummy.isAlive = false;
@@ -2711,7 +2775,7 @@
                                     }
                                 }
                             }
-                            dummy.attackTimer = 1.0;
+                            dummy.attackTimer = cpuStats.interval;
                             dummy.shootPoseTimer = 0.28;
                         }
                     }
@@ -3263,6 +3327,7 @@
                 const p=findOpenPosition(2.2);
                 const cpu=createDummy(p.x,p.z);
                 cpu.area='city'; cpu.spawnCenter=p; cpu.aiSlot=dummies.length;
+                configureCpuLoadout(cpu);
                 dummies.push(cpu);
             }
             assignRoundTeams();
