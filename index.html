@@ -1456,6 +1456,7 @@
         const dummies = DUMMY_AREAS.map(area => {
             const pos = findAreaCenterSpawn(area, 1.2);
             const dummy = createDummy(pos.x, pos.z);
+            dummy.aiSlot = dummies.length;
             dummy.group.position.y = getGroundHeightAt(pos.x,pos.z);
             dummy.area = area;
             dummy.spawnCenter = pos;
@@ -2744,21 +2745,82 @@
                     if (!shouldTakeCover && dummy.health > 55) dummy.coverPosition = null;
                 } else if (chasing && targetVisible) {
                     const angleToTarget = Math.atan2(dz, dx);
-                    if (distanceToPlayer > 15) {
-                        // 味方と同じ直線に固まらず、CPUごとに角度をずらして側面から接近
-                        const flank = ((dummy.aiSlot % 3) - 1) * 0.42;
-                        moveDir = angleToTarget + flank;
-                        moveSpeed = 0.14;
-                    } else if (distanceToPlayer < 7) {
-                        moveDir = angleToTarget + Math.PI;
-                        moveSpeed = 0.11;
+                    // CPUごとに異なる攻め方を固定割り当て。人数が増えても同じ型が重ならないよう順番に配る。
+                    const attackPatterns = ['assault','flanker','marksman','breacher','support','skirmisher'];
+                    const attackPattern = attackPatterns[Math.abs(dummy.aiSlot || 0) % attackPatterns.length];
+                    const orbit = Math.PI / 2 * dummy.strafeDirection;
+                    if (attackPattern === 'assault') {
+                        // アサルト：正面から距離を詰め、近距離では左右に動きながら撃つ
+                        if (distanceToPlayer > 10) {
+                            moveDir = angleToTarget;
+                            moveSpeed = 0.145;
+                        } else {
+                            moveDir = angleToTarget + orbit;
+                            moveSpeed = 0.105;
+                        }
+                    } else if (attackPattern === 'flanker') {
+                        // フランカー：左右どちらかに大きく回り込み、横・背後を狙う
+                        const side = dummy.strafeDirection;
+                        moveDir = angleToTarget + side * (distanceToPlayer > 13 ? 0.95 : 1.35);
+                        moveSpeed = distanceToPlayer > 8 ? 0.135 : 0.09;
+                    } else if (attackPattern === 'marksman') {
+                        // マークスマン：中～遠距離を維持し、近づかれたら後退
+                        if (distanceToPlayer < 17) {
+                            moveDir = angleToTarget + Math.PI;
+                            moveSpeed = 0.12;
+                        } else if (distanceToPlayer > 25) {
+                            moveDir = angleToTarget;
+                            moveSpeed = 0.105;
+                        } else {
+                            moveDir = angleToTarget + orbit;
+                            moveSpeed = 0.055;
+                        }
+                    } else if (attackPattern === 'breacher') {
+                        // ブリーチャー：一気に接近し、近距離で攻撃を続ける
+                        if (distanceToPlayer > 5.5) {
+                            moveDir = angleToTarget;
+                            moveSpeed = 0.155;
+                        } else {
+                            moveDir = angleToTarget + orbit;
+                            moveSpeed = 0.075;
+                        }
+                    } else if (attackPattern === 'support') {
+                        // サポート：味方から離れすぎず、敵との中距離を保つ
+                        let nearestAlly = null;
+                        let allyDistance = Infinity;
+                        for (const ally of dummies) {
+                            if (ally === dummy || !ally.isAlive || ally.team !== dummy.team) continue;
+                            const ad = Math.hypot(ally.group.position.x-dummy.group.position.x, ally.group.position.z-dummy.group.position.z);
+                            if (ad < allyDistance) { allyDistance = ad; nearestAlly = ally; }
+                        }
+                        if (distanceToPlayer > 19) {
+                            moveDir = angleToTarget;
+                            moveSpeed = 0.095;
+                        } else if (distanceToPlayer < 12) {
+                            moveDir = angleToTarget + Math.PI;
+                            moveSpeed = 0.09;
+                        } else if (nearestAlly && allyDistance > 8) {
+                            moveDir = Math.atan2(nearestAlly.group.position.z-dummy.group.position.z, nearestAlly.group.position.x-dummy.group.position.x);
+                            moveSpeed = 0.075;
+                        } else {
+                            moveDir = angleToTarget + orbit;
+                            moveSpeed = 0.045;
+                        }
                     } else {
-                        // 中距離では左右に移動して狙いを定めにくくする
-                        moveDir = angleToTarget + Math.PI / 2 * dummy.strafeDirection;
-                        moveSpeed = 0.09;
+                        // スカーミッシャー：距離を変えながら左右にフェイントを入れる
                         if (dummy.tacticalTimer <= 0) {
-                            if (Math.random() < 0.35) dummy.strafeDirection *= -1;
-                            dummy.tacticalTimer = 0.8 + Math.random() * 1.1;
+                            if (Math.random() < 0.7) dummy.strafeDirection *= -1;
+                            dummy.tacticalTimer = 0.65 + Math.random() * 0.9;
+                        }
+                        if (distanceToPlayer > 18) {
+                            moveDir = angleToTarget + orbit * 0.55;
+                            moveSpeed = 0.13;
+                        } else if (distanceToPlayer < 9) {
+                            moveDir = angleToTarget + Math.PI + orbit * 0.35;
+                            moveSpeed = 0.115;
+                        } else {
+                            moveDir = angleToTarget + orbit;
+                            moveSpeed = 0.11;
                         }
                     }
                 } else if (chasing && dummy.lastKnownTarget) {
