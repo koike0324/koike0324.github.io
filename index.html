@@ -2050,7 +2050,7 @@
         let lockedAimDummy = null;
         let autoAimCandidate = null;
         let autoAimDwellTime = 0;
-        const autoAimDwellRequired = 1.5; // レティクル内に1.5秒とどまるとロック
+        const autoAimDwellRequired = 0.5; // レティクル内に0.5秒とどまるとロック
         const autoAimReticleRadius = 0.055; // 画面中央の小さなレティクル範囲（NDC）
         function updateAutoAim(delta) {
             if (!autoAimEnabled) {
