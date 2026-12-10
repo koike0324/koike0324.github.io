@@ -2063,6 +2063,9 @@
 
             const isVisibleTarget = dummy => {
                 if (!dummy || !dummy.isAlive) return null;
+                // チーム戦では味方CPUをオートエイムの対象から除外する。
+                // 射撃場などチーム分けのないモードでは従来どおり全ダミーを対象にする。
+                if (roundModeActive && dummy.team === playerTeam) return null;
                 const center = new THREE.Vector3(
                     dummy.group.position.x,
                     dummy.group.position.y + 1.0,
