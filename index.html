@@ -1241,13 +1241,10 @@
         const floorMat = new THREE.MeshStandardMaterial({color:0x8c8171,roughness:0.98});
         // 参考画像のグレー部分だけを歩ける地面として残す。グレー以外は床メッシュを作らない。
         const MAP_WALKABLE_POLYGON = [
-            [89,-22],[107,-22],[107,-42],[121,-42],[121,-58],
-            [112,-58],[112,-66],[124,-66],[124,-75],[139,-75],
-            [139,-85],[157,-85],[157,-113],[166,-113],[166,-143],
-            [153,-143],[153,-151],[110,-151],[110,-162],[86,-162],
-            [86,-151],[73,-151],[73,-143],[34,-143],[34,-114],
-            [43,-114],[43,-85],[56,-85],[56,-75],[74,-75],
-            [74,-66],[84,-66],[84,-58],[89,-58]
+            [88,-22],[108,-22],[108,-34],[121,-34],[121,-53],[139,-53],[139,-69],[155,-69],[155,-88],[166,-88],
+            [166,-108],[174,-108],[174,-132],[164,-132],[164,-148],[119,-148],[119,-158],[108,-158],[108,-166],
+            [88,-166],[88,-158],[77,-158],[77,-148],[32,-148],[32,-132],[22,-132],[22,-108],[31,-108],[31,-88],
+            [41,-88],[41,-69],[57,-69],[57,-53],[75,-53],[75,-34],[88,-34]
         ];
         const floorShape = new THREE.Shape();
         MAP_WALKABLE_POLYGON.forEach(([x,z],index) => {
@@ -1354,107 +1351,78 @@
             }
         }
 
-        // 参考画像に合わせた3レーン構造：上が攻撃側、下が防衛側、左A・中央MID・右B。
-        // 外周の建物。スポーン地点の中央は空け、左右に建物を寄せる。
-        addBuilding(35,-48,18,18,8,plasterMat);
-        addBuilding(161,-48,18,18,8,brickMat);
-        addBuilding(35,-100,18,20,8,brickMat);
-        addBuilding(161,-100,18,20,8,plasterMat);
-        addBuilding(79,-42,17,13,7,damagedWallMat);
-        addBuilding(117,-42,17,13,7,plasterMat);
-        addBuilding(79,-143,17,14,7,brickMat);
-        addBuilding(117,-143,17,14,7,plasterMat);
+        // 参考画像の真上配置を基準にしたオリジナルマップ全体。
+        // 上：ATTACKER SPAWN / 左：A / 中央：MID / 右：B / 下：DEFENDER SPAWN
+        const mapEdgeWallMat=new THREE.MeshStandardMaterial({color:0x66594e,roughness:0.96});
+        for(let i=0;i<MAP_WALKABLE_POLYGON.length;i++){
+            const [x1,z1]=MAP_WALKABLE_POLYGON[i], [x2,z2]=MAP_WALKABLE_POLYGON[(i+1)%MAP_WALKABLE_POLYGON.length];
+            const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
+            if(length<0.1) continue;
+            const thickness=1.7,wallHeight=10;
+            if(Math.abs(dx)>=Math.abs(dz)) addWall((x1+x2)/2,(z1+z2)/2,length+thickness,thickness,wallHeight,mapEdgeWallMat);
+            else addWall((x1+x2)/2,(z1+z2)/2,thickness,length+thickness,wallHeight,mapEdgeWallMat);
+        }
+        addBuilding(48,-48,18,15,8,plasterMat); addBuilding(148,-48,18,15,8,brickMat);
+        addBuilding(31,-102,12,18,8,brickMat); addBuilding(169,-101,12,18,8,plasterMat);
+        addBuilding(49,-145,16,10,7,damagedWallMat); addBuilding(147,-145,16,10,7,plasterMat);
+        addBuilding(83,-151,12,10,7,brickMat); addBuilding(113,-151,12,10,7,plasterMat);
 
-        // A MAIN〜A LOBBY：左側を折れ曲がるルートにして、Aサイトへ接続。
-        addWall(39,-67,1.4,24,5,brickMat);
-        addWall(39,-101,1.4,22,5,brickMat);
-        addWall(66,-64,1.4,20,5,plasterMat);
-        addWall(66,-94,1.4,22,5,plasterMat);
-        addWall(49,-78,10,1.2,3.4,stoneMat);
-        addWall(58,-99,10,1.2,3.4,stoneMat);
-        addWall(48,-108,1.2,9,4.2,accentMat);
-        addArch(52,-115,'x',8,roofMat);
+        // ATTACKER SIDE SPAWN
+        addWall(82,-43,1.2,15,4.6,brickMat); addWall(114,-43,1.2,15,4.6,plasterMat);
+        addWall(91,-52,9,1.1,3.2,stoneMat); addWall(105,-52,9,1.1,3.2,stoneMat);
+        addWall(98,-61,18,1.1,3.8,accentMat); addWall(88,-66,1.1,8,3.4,stoneMat); addWall(108,-66,1.1,8,3.4,stoneMat);
 
-        // B MAIN〜B LOBBY：右側はA側と対応するが、角の位置を少しずらす。
-        addWall(130,-64,1.4,20,5,plasterMat);
-        addWall(130,-96,1.4,23,5,plasterMat);
-        addWall(157,-67,1.4,24,5,brickMat);
-        addWall(157,-101,1.4,22,5,brickMat);
-        addWall(138,-80,10,1.2,3.4,stoneMat);
-        addWall(148,-102,10,1.2,3.4,stoneMat);
-        addWall(148,-111,1.2,9,4.2,accentMat);
-        addArch(144,-115,'x',8,roofMat);
+        // A LOBBY / A MAIN
+        addWall(58,-75,1.2,20,4.8,brickMat); addWall(47,-84,12,1.2,3.6,stoneMat);
+        addWall(47,-96,1.2,17,4.8,plasterMat); addWall(57,-104,12,1.2,3.6,stoneMat);
+        addWall(68,-93,1.2,15,4.4,accentMat); addWall(74,-106,11,1.2,3.6,stoneMat);
+        addWall(79,-116,1.2,10,4.2,brickMat); addWall(63,-116,1.2,9,3.8,plasterMat);
 
-        // MID TOP：攻撃側スポーンから中央へ降りる入口と、左右に分かれる細道。
-        addWall(84,-61,1.2,18,5,brickMat);
-        addWall(112,-61,1.2,18,5,plasterMat);
-        addWall(91,-69,8,1.1,3.4,stoneMat);
-        addWall(105,-76,8,1.1,3.4,stoneMat);
-        addWall(77,-78,1.2,12,4.5,accentMat);
-        addWall(119,-78,1.2,12,4.5,accentMat);
+        // B LOBBY / B MAIN
+        addWall(138,-75,1.2,20,4.8,plasterMat); addWall(149,-84,12,1.2,3.6,stoneMat);
+        addWall(159,-96,1.2,17,4.8,brickMat); addWall(148,-104,12,1.2,3.6,stoneMat);
+        addWall(128,-93,1.2,15,4.4,accentMat); addWall(122,-106,11,1.2,3.6,stoneMat);
+        addWall(117,-116,1.2,10,4.2,plasterMat); addWall(133,-116,1.2,9,3.8,brickMat);
 
-        // MID COURTYARD〜MID CATWALK：中央に広場を残し、左右の小道と上下の通路を作る。
-        addWall(84,-91,1.2,18,5,plasterMat);
-        addWall(112,-91,1.2,18,5,brickMat);
-        addWall(91,-88,8,1.1,3.2,stoneMat);
-        addWall(105,-101,8,1.1,3.2,stoneMat);
-        addWall(74,-94,1.2,18,4.5,accentMat);
-        addWall(122,-94,1.2,18,4.5,accentMat);
-        addWall(79,-108,9,1.1,3.5,stoneMat);
-        addWall(117,-108,9,1.1,3.5,stoneMat);
-        addArch(98,-111,'x',9,roofMat);
+        // MID TOP / MID CATWALK
+        addWall(91,-75,1.1,12,4.2,stoneMat); addWall(105,-75,1.1,12,4.2,stoneMat);
+        addWall(98,-82,11,1.1,3.2,brickMat); addWall(85,-88,8,1.1,3.4,accentMat); addWall(111,-88,8,1.1,3.4,plasterMat);
+        addWall(91,-96,1.1,9,4.1,stoneMat); addWall(105,-96,1.1,9,4.1,stoneMat);
+        addWall(77,-101,1.1,17,4.2,brickMat); addWall(119,-101,1.1,17,4.2,plasterMat);
+        addWall(84,-108,12,1.1,3.4,stoneMat); addWall(112,-108,12,1.1,3.4,stoneMat);
 
-        // MID LINK：中央広場からA/Bロビーへ左右に分岐。壁を連続させず抜け道を残す。
-        addWall(68,-116,10,1.1,3.8,stoneMat);
-        addWall(128,-116,10,1.1,3.8,stoneMat);
-        addWall(77,-121,1.2,9,4.2,accentMat);
-        addWall(119,-121,1.2,9,4.2,accentMat);
+        // MID COURTYARD / CUBBY / BOTTOM / PIZZA / MARKET
+        addWall(91,-116,1.1,10,3.8,accentMat); addWall(105,-116,1.1,10,3.8,accentMat);
+        addWall(98,-121,17,1.1,3.4,roofMat); addWall(85,-126,9,1.1,3.2,stoneMat); addWall(111,-126,9,1.1,3.2,stoneMat);
+        addWall(72,-121,10,1.1,3.5,brickMat); addWall(124,-121,10,1.1,3.5,plasterMat);
+        addWall(79,-132,1.1,12,4.1,stoneMat); addWall(117,-132,1.1,12,4.1,stoneMat);
+        addWall(88,-137,12,1.1,3.5,accentMat); addWall(108,-137,12,1.1,3.5,roofMat);
+        addWall(92,-144,1.1,8,3.8,brickMat); addWall(104,-144,1.1,8,3.8,plasterMat);
+        addBox(98,-112,2.5,3.8,2.5,stoneMat); addBox(98,-130,3.2,2.1,2.8,roofMat);
 
-        // A SITE：左下の広場。複数の入口と内部遮蔽物を配置。
-        addWall(43,-124,1.2,18,4.5,brickMat);
-        addWall(62,-134,18,1.2,4.5,plasterMat);
-        addWall(70,-124,1.2,18,4.5,plasterMat);
-        addWall(35,-140,9,1,2.8,damagedWallMat);
-        addWall(70,-143,1,8,3.2,brickMat);
-        addBox(51,-125,3.2,2.2,2.6,stoneMat);
-        addBox(61,-120,2.6,1.8,2.6,roofMat);
-        addBox(55,-138,4,2.8,2.4,accentMat);
+        // A LINK / A GARDEN
+        addWall(55,-119,1.2,15,4.4,brickMat); addWall(47,-128,10,1.2,3.5,stoneMat);
+        addWall(61,-137,1.2,15,4.2,accentMat); addWall(51,-143,12,1.2,3.4,plasterMat);
+        addWall(70,-142,12,1.2,3.4,stoneMat); addWall(72,-132,1.2,9,3.8,brickMat);
 
-        // B SITE：右下の広場。Aサイトと同じ規模で、複数方向から進入可能。
-        addWall(126,-134,18,1.2,4.5,plasterMat);
-        addWall(153,-124,1.2,18,4.5,brickMat);
-        addWall(126,-115,18,1.2,4.5,brickMat);
-        addWall(126,-124,1.2,18,4.5,plasterMat);
-        addWall(160,-140,9,1,2.8,damagedWallMat);
-        addWall(116,-143,1,8,3.2,plasterMat);
-        addBox(139,-126,3.2,2.2,2.6,stoneMat);
-        addBox(149,-120,2.6,1.8,2.6,accentMat);
-        addBox(139,-138,4,2.8,2.4,roofMat);
+        // A SITE / A WINDOW / A RAFTERS
+        addWall(34,-120,1.2,19,4.8,brickMat); addWall(43,-111,18,1.2,4.2,plasterMat);
+        addWall(31,-139,10,1.2,3.4,damagedWallMat); addWall(43,-148,18,1.2,4.2,stoneMat);
+        addWall(52,-120,1.2,10,3.8,accentMat); addWall(43,-132,1.2,12,4.2,brickMat);
+        addBox(48,-126,3.4,2.2,2.8,stoneMat); addBox(59,-139,3.2,2.4,2.6,roofMat); addBox(35,-132,2.4,2.1,2.4,accentMat);
 
-        // DEFENDER SPAWN：下側中央の広場。A/B/MIDへ出られる3方向の出口。
-        addWall(87,-151,1.2,10,4.5,stoneMat);
-        addWall(109,-151,1.2,10,4.5,stoneMat);
-        addWall(78,-148,10,1.2,4,brickMat);
-        addWall(118,-148,10,1.2,4,plasterMat);
-        addWall(93,-137,1.1,7,3.5,accentMat);
-        addWall(103,-137,1.1,7,3.5,accentMat);
+        // B SITE / B BACK
+        addWall(162,-120,1.2,19,4.8,plasterMat); addWall(153,-111,18,1.2,4.2,brickMat);
+        addWall(165,-139,10,1.2,3.4,damagedWallMat); addWall(153,-148,18,1.2,4.2,stoneMat);
+        addWall(144,-120,1.2,10,3.8,accentMat); addWall(153,-132,1.2,12,4.2,plasterMat);
+        addBox(148,-126,3.4,2.2,2.8,stoneMat); addBox(137,-139,3.2,2.4,2.6,roofMat); addBox(161,-132,2.4,2.1,2.4,accentMat);
 
-        // MIDのランドマークは中央の射線と通行を妨げない位置に寄せる。
-        addBox(98,-96,2.4,7,2.4,brickMat);
-        addBox(98,-96,3.1,0.7,3.1,roofMat);
-
-        // 小型遮蔽物。主要な通路の幅を確保する。
-        addBox(73,-55,2.2,2.1,2.2,stoneMat);
-        addBox(123,-55,2.2,2.1,2.2,stoneMat);
-        addBox(73,-130,2.2,2.1,2.2,stoneMat);
-        addBox(123,-130,2.2,2.1,2.2,stoneMat);
-
-        // マップ外周。
-        const boundaryMat=new THREE.MeshStandardMaterial({color:0x373b3d,roughness:0.95});
-        addBox(98,-163,154,5,2,boundaryMat);
-        addBox(98,-21,154,5,2,boundaryMat);
-        addBox(21,-92,2,5,142,boundaryMat);
-        addBox(175,-92,2,5,142,boundaryMat);
+        // DEFENDER SIDE SPAWN
+        addWall(82,-151,1.2,12,4.6,brickMat); addWall(114,-151,1.2,12,4.6,plasterMat);
+        addWall(91,-146,9,1.1,3.2,stoneMat); addWall(105,-146,9,1.1,3.2,stoneMat);
+        addWall(88,-157,1.1,8,3.6,accentMat); addWall(108,-157,1.1,8,3.6,roofMat);
+        addBox(66,-72,2.2,2.0,2.2,stoneMat); addBox(130,-72,2.2,2.0,2.2,brickMat);
+        addBox(68,-145,2.2,2.0,2.2,brickMat); addBox(128,-145,2.2,2.0,2.2,plasterMat);
 
         // ---- 街並みのディテールと戦闘エリアの個性 ----
         const decalMatA=new THREE.MeshStandardMaterial({color:0x9b7959,roughness:1,transparent:true,opacity:0.58});
