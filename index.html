@@ -2253,6 +2253,11 @@
             }
             const candidates = [...blockers, ...targetMeshes, ...dummyMeshes, ...remoteMeshes]
                 .filter(object => object && object.isObject3D && typeof object.raycast === 'function');
+            // ライフルだけ頭部の当たり判定を小さくする（見た目の頭の大きさは変えない）
+            const rifleHeadMeshes = currentWeapon === 'rifle'
+                ? [...dummyMeshes, ...remoteMeshes].filter(mesh => mesh.userData.isHead === true)
+                : [];
+            const rifleHeadOriginalScales = rifleHeadMeshes.map(mesh => mesh.scale.clone());
 
             const isShotgun = currentWeapon === 'shotgun';
             const pelletCount = isShotgun ? 7 : 1;
@@ -2272,7 +2277,15 @@
                 ray.ray.direction.addScaledVector(right, shotX).addScaledVector(up, shotY).normalize();
                 ray.far = weapon.range;
 
+                if (currentWeapon === 'rifle') {
+                    rifleHeadMeshes.forEach(mesh => mesh.scale.multiplyScalar(0.65));
+                    scene.updateMatrixWorld(true);
+                }
                 const hits = ray.intersectObjects(candidates, false);
+                if (currentWeapon === 'rifle') {
+                    rifleHeadMeshes.forEach((mesh, index) => mesh.scale.copy(rifleHeadOriginalScales[index]));
+                    scene.updateMatrixWorld(true);
+                }
                 const hit = hits.length ? hits[0] : null;
                 const direction = ray.ray.direction.clone();
                 const start = cameraOrigin.clone().add(direction.clone().multiplyScalar(1.25));
@@ -2289,7 +2302,7 @@
                 if (!hit || hit.object.userData.blocksShots) continue;
 
                 const remotePlayerId = hit.object.userData.remotePlayerId;
-                const isHeadshotWeapon = currentWeapon === 'pistol' || currentWeapon === 'sniper';
+                const isHeadshotWeapon = currentWeapon === 'pistol' || currentWeapon === 'sniper' || currentWeapon === 'rifle';
                 const isHeadshot = hit.object.userData.isHead === true;
                 if (remotePlayerId) {
                     let remoteDamage = isHeadshotWeapon && isHeadshot ? 100 : pelletDamage;
@@ -2321,7 +2334,9 @@
                 );
                 if (!dummy) continue;
 
-                let actualDamage = isHeadshotWeapon && isHeadshot ? dummy.maxHealth : pelletDamage;
+                let actualDamage = isHeadshotWeapon && isHeadshot
+                    ? (currentWeapon === 'rifle' ? 100 : dummy.maxHealth)
+                    : pelletDamage;
                 if (isShotgun && hit.distance > 10) {
                     actualDamage = Math.max(1, Math.round(pelletDamage * (1 - (hit.distance - 10) / 18)));
                 }
