@@ -191,7 +191,7 @@
         #jump-button { bottom: 40px; right: 160px; width: 80px; height: 80px; background: rgba(50, 150, 255, 0.6); display: none; }
         #jump-button.mobile-visible { display: flex; }
         #crouch-button { bottom: 130px; right: 160px; width: 80px; height: 80px; background: rgba(40, 190, 150, 0.68); font-size: 13px; display: none; }
-        #crouch-button.mobile-visible { display: flex; }
+        #crouch-button.mobile-visible { display: flex !important; }
         #reload-button { bottom: 40px; right: 40px; width: 80px; height: 80px; background: rgba(80, 80, 80, 0.8); font-size: 13px; display: none; }
         #reload-button.mobile-visible { display: flex; }
 
@@ -1840,6 +1840,8 @@
             for (const key of Object.keys(keys)) keys[key] = false;
             moveF = 0;
             moveR = 0;
+            crouchInputHeld = false;
+            slideTimer = 0;
             isFiring = false;
             joyPointerId = null;
             lookState.pointerId = null;
@@ -1852,12 +1854,16 @@
         function beginCrouchInput() {
             crouchInputHeld = true;
             if (!gameStarted || isPaused || !isGrounded || slideTimer > 0) return;
-            if (!(keys['w'] || moveF > 0.2)) return;
+            let inputForward = moveF, inputRight = moveR;
+            if (selectedControlMode === 'pc') {
+                inputForward = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0);
+                inputRight = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
+            }
+            if (Math.hypot(inputForward, inputRight) < 0.2) return;
             const forwardX = -Math.sin(yaw), forwardZ = -Math.cos(yaw);
             const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
-            slideDirection.set(forwardX * Math.max(0, moveF) + rightX * moveR, 0,
-                forwardZ * Math.max(0, moveF) + rightZ * moveR);
-            if (slideDirection.lengthSq() < 0.01) slideDirection.set(forwardX, 0, forwardZ);
+            slideDirection.set(forwardX * inputForward + rightX * inputRight, 0,
+                forwardZ * inputForward + rightZ * inputRight);
             slideDirection.normalize();
             slideTimer = slideDuration;
         }
