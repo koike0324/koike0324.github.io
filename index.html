@@ -1241,11 +1241,38 @@
         const damagedWallMat = new THREE.MeshStandardMaterial({color:0x9b806b,roughness:0.96});
         const metalMat = new THREE.MeshStandardMaterial({color:0x687780,metalness:0.48,roughness:0.58});
         const floorMat = new THREE.MeshStandardMaterial({color:0x8c8171,roughness:0.98});
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(150,140),floorMat);
+        // 参考画像のグレー部分だけを歩ける地面として残す。グレー以外は床メッシュを作らない。
+        const MAP_WALKABLE_POLYGON = [
+            [89,-22],[107,-22],[107,-42],[121,-42],[121,-58],
+            [112,-58],[112,-66],[124,-66],[124,-75],[139,-75],
+            [139,-85],[157,-85],[157,-113],[166,-113],[166,-143],
+            [153,-143],[153,-151],[110,-151],[110,-162],[86,-162],
+            [86,-151],[73,-151],[73,-143],[34,-143],[34,-114],
+            [43,-114],[43,-85],[56,-85],[56,-75],[74,-75],
+            [74,-66],[84,-66],[84,-58],[89,-58]
+        ];
+        const floorShape = new THREE.Shape();
+        MAP_WALKABLE_POLYGON.forEach(([x,z],index) => {
+            const px=x, py=-z;
+            if(index===0) floorShape.moveTo(px,py); else floorShape.lineTo(px,py);
+        });
+        floorShape.closePath();
+        const floor = new THREE.Mesh(new THREE.ShapeGeometry(floorShape),floorMat);
         floor.rotation.x=-Math.PI/2;
-        floor.position.set(98,0,-92);
         floor.receiveShadow=true;
         scene.add(floor);
+
+        function isInsideWalkableMap(x,z) {
+            let inside=false;
+            for(let i=0,j=MAP_WALKABLE_POLYGON.length-1;i<MAP_WALKABLE_POLYGON.length;j=i++){
+                const [xi,zi]=MAP_WALKABLE_POLYGON[i];
+                const [xj,zj]=MAP_WALKABLE_POLYGON[j];
+                const crosses=((zi>z)!==(zj>z)) &&
+                    (x<(xj-xi)*(z-zi)/(zj-zi+1e-9)+xi);
+                if(crosses) inside=!inside;
+            }
+            return inside;
+        }
 
         function getGroundHeightAt(x,z) { return 0; }
         function addBox(x,z,w,h,d,mat,isInterior=false) {
@@ -2676,6 +2703,12 @@
         });
 
         function checkCollision(x, z, radius, bottomY = 0, topY = 1.8) {
+            // 地面の外（参考画像でグレーではない部分）へは移動できない。
+            if (!isInsideWalkableMap(x,z)) return true;
+            for(let i=0;i<8;i++){
+                const angle=(Math.PI*2*i)/8;
+                if(!isInsideWalkableMap(x+Math.cos(angle)*radius,z+Math.sin(angle)*radius)) return true;
+            }
             for (const c of colliders) {
                 if (c.type === 'ellipse') continue;
                 // 障害物とキャラクターの縦方向が重なる場合だけ判定する
