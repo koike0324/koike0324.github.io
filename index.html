@@ -1781,6 +1781,7 @@
         let roleSkillBoost = 0;
         // デュエリストの前方ジャンプダッシュ用状態
         let dashTimeRemaining = 0;
+        let dashCarrySpeed = 0;
         const dashDirection = new THREE.Vector3();
         let trainingMode = false;
         let trainingShots = 0;
@@ -1855,6 +1856,8 @@
             crouchInputHeld = false;
             sprintInputHeld = false;
             slideTimer = 0;
+            dashTimeRemaining = 0;
+            dashCarrySpeed = 0;
             isFiring = false;
             joyPointerId = null;
             lookState.pointerId = null;
@@ -3597,6 +3600,7 @@
                 }
                 dashDirection.copy(forward);
                 dashTimeRemaining = 0.36;
+                dashCarrySpeed = 0;
                 velocityY = Math.max(velocityY, 0.27);
                 isGrounded = false;
                 showRoleSkillNotice('ラッシュ！');
@@ -3919,6 +3923,13 @@
                 const dashFrame = Math.min(delta, dashTimeRemaining);
                 moveVec.addScaledVector(dashDirection, 0.40 * dashFrame * 60);
                 dashTimeRemaining = Math.max(0, dashTimeRemaining - delta);
+                if (dashTimeRemaining === 0) dashCarrySpeed = 0.28;
+            } else if (dashCarrySpeed > 0.015) {
+                // ラッシュ終了後も少しだけ前進慣性を残し、なめらかに減速させる
+                moveVec.addScaledVector(dashDirection, dashCarrySpeed * frameScale);
+                dashCarrySpeed *= Math.pow(0.90, frameScale);
+            } else {
+                dashCarrySpeed = 0;
             }
 
             // プレイヤーの当たり判定を細分化。コンテナ角へのめり込みと高速移動時の貫通を防ぐ。
