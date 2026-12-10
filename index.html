@@ -172,6 +172,8 @@
             background: rgba(0,0,0,0.3); transition: transform 0.05s;
         }
         .btn:active { transform: scale(0.9); background: rgba(0,0,0,0.5); }
+        /* iPad/iPhoneの複数指入力を各ボタンで独立して受け取る */
+        .btn, #role-skill-button, #ads-button { touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 
         #joystick-container {
             bottom: 40px; left: 40px; width: 130px; height: 130px;
@@ -1651,7 +1653,7 @@
             document.getElementById('crosshair').style.opacity = isAiming ? '0' : '1';
             updateShotgunReticle();
         }
-        adsButton.addEventListener('pointerdown', e => { e.preventDefault(); setAiming(!isAiming); });
+        adsButton.addEventListener('pointerdown', e => { e.preventDefault(); try { adsButton.setPointerCapture(e.pointerId); } catch (_) {} setAiming(!isAiming); });
         document.addEventListener('pointerdown', e => { if (e.button === 2 && selectedControlMode === 'pc') setAiming(true); });
         document.addEventListener('pointerup', e => { if (e.button === 2 && selectedControlMode === 'pc') setAiming(false); });
         document.addEventListener('pointercancel', () => { if (selectedControlMode === 'pc') setAiming(false); });
@@ -2421,8 +2423,10 @@
         fireButton.addEventListener('pointercancel', stopFiring);
         fireButton.addEventListener('lostpointercapture', stopFiring);
 
-        document.getElementById('jump-button').addEventListener('pointerdown', e => {
+        const jumpButton = document.getElementById('jump-button');
+        jumpButton.addEventListener('pointerdown', e => {
             e.preventDefault();
+            try { jumpButton.setPointerCapture(e.pointerId); } catch (_) {}
             if (isGrounded) {
                 velocityY = 0.36;
                 isGrounded = false;
@@ -2453,12 +2457,16 @@
         sprintButton.addEventListener('pointerup', releaseSprintButton);
         sprintButton.addEventListener('pointercancel', releaseSprintButton);
         sprintButton.addEventListener('lostpointercapture', releaseSprintButton);
-        document.getElementById('weapon-swap-button').addEventListener('pointerdown', e => {
+        const weaponSwapButton = document.getElementById('weapon-swap-button');
+        weaponSwapButton.addEventListener('pointerdown', e => {
             e.preventDefault();
+            try { weaponSwapButton.setPointerCapture(e.pointerId); } catch (_) {}
             swapWeapon();
         });
-        document.getElementById('reload-button').addEventListener('pointerdown', e => {
+        const reloadButton = document.getElementById('reload-button');
+        reloadButton.addEventListener('pointerdown', e => {
             e.preventDefault();
+            try { reloadButton.setPointerCapture(e.pointerId); } catch (_) {}
             startReload();
         });
 
@@ -3664,6 +3672,7 @@
         roleSkillButton.addEventListener('click', activateRoleSkill);
         roleSkillButton.addEventListener('pointerdown', e => {
             e.preventDefault();
+            try { roleSkillButton.setPointerCapture(e.pointerId); } catch (_) {}
             activateRoleSkill();
         });
         document.addEventListener('keydown', e => {
