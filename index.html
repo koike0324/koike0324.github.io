@@ -1229,23 +1229,22 @@
         const light = new THREE.HemisphereLight(0xffffff, 0x80bb88, 2);
         scene.add(light);
 
-        // 新マップ：平坦なコンテナアリーナ
+        // 新マップ：2サイト＋中央MIDを持つ、アセント風のオリジナル市街地マップ
+        // 参考画像の「A/Bサイト・中央接続・複数侵入路」を取り入れ、建物配置は独自構成にする。
         const colliders = [];
         const climbableCoverTops = [];
         const coverAccessRamps = [];
-        const wallMat = new THREE.MeshStandardMaterial({color:0xc4a570,roughness:0.9});
-        const damagedWallMat = new THREE.MeshStandardMaterial({color:0xb8956f,roughness:0.95});
-        const metalMat = new THREE.MeshStandardMaterial({color:0x777f88,metalness:0.65,roughness:0.45});
-        const floorMat = new THREE.MeshStandardMaterial({color:0x555d62,roughness:0.96});
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(190,180),floorMat);
+        const wallMat = new THREE.MeshStandardMaterial({color:0xc8b08a,roughness:0.92});
+        const damagedWallMat = new THREE.MeshStandardMaterial({color:0x9b806b,roughness:0.96});
+        const metalMat = new THREE.MeshStandardMaterial({color:0x687780,metalness:0.48,roughness:0.58});
+        const floorMat = new THREE.MeshStandardMaterial({color:0x8c8171,roughness:0.98});
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(150,140),floorMat);
         floor.rotation.x=-Math.PI/2;
         floor.position.set(98,0,-92);
         floor.receiveShadow=true;
         scene.add(floor);
 
-        // 地面の高さは全域0。坂・丘・高架・建物の床は作らない。
         function getGroundHeightAt(x,z) { return 0; }
-
         function addBox(x,z,w,h,d,mat,isInterior=false) {
             const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
             mesh.position.set(x,h/2,z);
@@ -1255,72 +1254,113 @@
             if(!isInterior) colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,width:w,depth:d,height:h});
             return mesh;
         }
-
-        // コンテナの溝・角金具を付けた見た目。衝突判定は本体の箱に統一。
-        function addShippingContainer(x,z,w=12,h=2.8,d=3,color=0x3f7188) {
-            const bodyMat=new THREE.MeshStandardMaterial({color,metalness:0.38,roughness:0.72});
-            addBox(x,z,w,h,d,bodyMat);
-            const ribMat=new THREE.MeshStandardMaterial({color:0x263c49,metalness:0.55,roughness:0.55});
-            const ribCount=Math.max(5,Math.floor(w/1.5));
-            for(let i=0;i<=ribCount;i++) {
-                const rib=new THREE.Mesh(new THREE.BoxGeometry(0.09,h-0.16,d+0.035),ribMat);
-                rib.position.set(x-w/2+0.12+(w-0.24)*i/ribCount,h/2,z);
-                scene.add(rib);
-            }
-            const cornerMat=new THREE.MeshStandardMaterial({color:0xb7bdc0,metalness:0.75,roughness:0.35});
-            for(const sx of [-1,1]) for(const sz of [-1,1]) {
-                const corner=new THREE.Mesh(new THREE.BoxGeometry(0.22,h,0.22),cornerMat);
-                corner.position.set(x+sx*(w/2-0.12),h/2,z+sz*(d/2-0.1));
-                scene.add(corner);
+        function addWall(x,z,w,d,h=5,mat=wallMat) { return addBox(x,z,w,h,d,mat); }
+        function addBuilding(x,z,w,d,h=8,mat=wallMat) {
+            addWall(x-w/2,z,w*0.22,d,h,mat);
+            addWall(x+w/2,z,w*0.22,d,h,mat);
+            addWall(x,z-d/2,w*0.62,0.8,h,mat);
+            addWall(x,z+d/2,w*0.62,0.8,h,mat);
+        }
+        function addArch(x,z,orientation='x',width=7,mat=damagedWallMat) {
+            if(orientation==='x') {
+                addBox(x-width/2-0.65,z,1.3,4.8,1.2,mat);
+                addBox(x+width/2+0.65,z,1.3,4.8,1.2,mat);
+                addBox(x,z,width+2.6,1.1,1.2,mat);
+            } else {
+                addBox(x,z-width/2-0.65,1.2,4.8,1.3,mat);
+                addBox(x,z+width/2+0.65,1.2,4.8,1.3,mat);
+                addBox(x,z,1.2,1.1,width+2.6,mat);
             }
         }
 
-        // 左右のルートと中央の抜け道を残した、低い遮蔽物中心の配置
-        const containerLayout = [
-            [48,-48,12,3,0x3f7188],[76,-48,12,3,0x9a633e],[120,-48,12,3,0x3f7188],[148,-48,12,3,0x9a633e],
-            [60,-67,10,3,0x6d8050],[88,-67,12,3,0x3f7188],[108,-67,12,3,0x9a633e],[136,-67,10,3,0x6d8050],
-            [43,-88,14,3,0x9a633e],[70,-88,10,3,0x3f7188],[126,-88,10,3,0x6d8050],[153,-88,14,3,0x3f7188],
-            [56,-108,12,3,0x6d8050],[84,-108,10,3,0x9a633e],[112,-108,10,3,0x3f7188],[140,-108,12,3,0x9a633e],
-            [48,-130,12,3,0x3f7188],[76,-130,12,3,0x6d8050],[120,-130,12,3,0x9a633e],[148,-130,12,3,0x3f7188],
-            [98,-39,3,12,0x6d8050],[98,-145,3,12,0x9a633e],
-            [34,-99,3,12,0x9a633e],[162,-99,3,12,0x6d8050],
-            // 外側の通路にも追加配置。中央のリスポーン周辺と主要な抜け道は空ける。
-            [34,-55,8,3,0x6d8050],[162,-55,8,3,0x3f7188],
-            [34,-75,8,3,0x9a633e],[162,-75,8,3,0x6d8050],
-            [34,-125,8,3,0x3f7188],[162,-125,8,3,0x9a633e],
-            [60,-145,10,3,0x9a633e],[136,-145,10,3,0x6d8050],
-            [60,-39,10,3,0x3f7188],[136,-39,10,3,0x9a633e],
-            // 中央の広い空間にジグザグの遮蔽物を追加し、直線で走り抜けにくくする
-            [98,-58,3,8,0x3f7188],[98,-78,3,8,0x9a633e],
-            [98,-105,3,8,0x6d8050],[98,-125,3,8,0x3f7188],
-            // 左右の広い抜け道にも短いコンテナを追加し、通路をジグザグに狭める
-            [70,-75,3,7,0x9a633e],[70,-98,3,7,0x3f7188],
-            [126,-98,3,7,0x6d8050],[126,-55,3,7,0x9a633e]
-        ];
-        for(const [x,z,w,d,color] of containerLayout) {
-            addShippingContainer(x,z,w,3.6,d,color);
-        }
+        const plasterMat=new THREE.MeshStandardMaterial({color:0xd0b69a,roughness:0.95});
+        const brickMat=new THREE.MeshStandardMaterial({color:0xa66e55,roughness:0.95});
+        const stoneMat=new THREE.MeshStandardMaterial({color:0x77736d,roughness:0.98});
+        const accentMat=new THREE.MeshStandardMaterial({color:0x496c70,roughness:0.85});
+        const roofMat=new THREE.MeshStandardMaterial({color:0x704b3d,roughness:0.9});
 
-        // 小型の木箱を追加して、コンテナの間に細かな遮蔽物を作る
-        const crateMat=new THREE.MeshStandardMaterial({color:0x8a7258,roughness:0.95});
-        const crateLayout=[
-            [60,-55,3,2.0,3],[136,-55,3,2.0,3],
-            [52,-98,3,2.0,3],[144,-98,3,2.0,3],[98,-119,3,2.0,3],
-            [80,-145,3,2.0,3],[116,-39,3,2.0,3],
-            // コンテナの角に木箱を置いて、身を隠せる場所を増やす
-            [84,-57,3,2.0,3],[112,-57,3,2.0,3],
-            [84,-94,3,2.0,3],[112,-94,3,2.0,3],
-            [84,-120,3,2.0,3],[112,-120,3,2.0,3],
-            [70,-118,3,2.0,3],[126,-78,3,2.0,3]
-        ];
-        for(const [x,z,w,h,d] of crateLayout) addBox(x,z,w,h,d,crateMat);
+        // 外周の建物群。完全な箱で塞がず、建物の間を移動できるようにする。
+        addBuilding(35,-48,18,18,8,plasterMat);
+        addBuilding(161,-48,18,18,8,brickMat);
+        addBuilding(35,-100,18,20,8,brickMat);
+        addBuilding(161,-100,18,20,8,plasterMat);
+        addBuilding(79,-42,17,13,7,damagedWallMat);
+        addBuilding(117,-42,17,13,7,plasterMat);
+        addBuilding(79,-143,17,14,7,brickMat);
+        addBuilding(117,-143,17,14,7,plasterMat);
 
-        // 中央の青いライン：ジャンプでも越えられない高い仕切り
-        // マップ上端から中央下側まで連続させ、プレイヤー・CPUの通り抜けを防ぐ
-        addBox(98, -66, 3.5, 10, 88, wallMat);
+        // Aメイン：左側からAサイトへ。角を複数作り、長い直線射線を避ける。
+        addWall(39,-66,1.4,25,5,brickMat);
+        addWall(39,-101,1.4,22,5,brickMat);
+        addWall(66,-63,1.4,20,5,plasterMat);
+        addWall(66,-96,1.4,24,5,plasterMat);
+        addWall(48,-82,9,1.2,3.2,stoneMat);
+        addWall(58,-105,9,1.2,3.2,stoneMat);
+        addArch(52,-111,'x',8,roofMat);
 
-        // アリーナ外周。プレイヤーとCPUがマップ外へ出ないようにする。
-        const boundaryMat=new THREE.MeshStandardMaterial({color:0x303940,roughness:0.9});
+        // Bメイン：右側からBサイトへ。A側とは異なる曲がり方にする。
+        addWall(130,-63,1.4,20,5,plasterMat);
+        addWall(130,-96,1.4,24,5,plasterMat);
+        addWall(157,-66,1.4,25,5,brickMat);
+        addWall(157,-101,1.4,22,5,brickMat);
+        addWall(138,-82,9,1.2,3.2,stoneMat);
+        addWall(148,-105,9,1.2,3.2,stoneMat);
+        addArch(144,-111,'x',8,roofMat);
+
+        // MID TOP〜MID COURTYARD〜MARKET。左右サイトをつなぐ中央の主ルート。
+        addWall(84,-64,1.2,20,5,brickMat);
+        addWall(112,-64,1.2,20,5,plasterMat);
+        addWall(84,-91,1.2,17,5,plasterMat);
+        addWall(112,-91,1.2,17,5,brickMat);
+        addWall(91,-78,8,1.1,3.4,stoneMat);
+        addWall(105,-100,8,1.1,3.4,stoneMat);
+        addArch(98,-109,'x',9,roofMat);
+
+        // MIDからA/Bへ抜けるリンク。建物の角を使って複数の進入角を用意。
+        addWall(74,-91,1.2,16,4.5,accentMat);
+        addWall(122,-91,1.2,16,4.5,accentMat);
+        addWall(76,-111,10,1.2,4,stoneMat);
+        addWall(120,-111,10,1.2,4,stoneMat);
+
+        // Aサイト：小さな広場、壁、箱を配置。サイト内部は歩ける空間を残す。
+        addWall(43,-122,1.2,18,4.5,brickMat);
+        addWall(62,-132,18,1.2,4.5,plasterMat);
+        addWall(70,-122,1.2,18,4.5,plasterMat);
+        addBox(51,-124,3.2,2.2,2.6,stoneMat);
+        addBox(61,-119,2.6,1.8,2.6,roofMat);
+        addBox(55,-137,4,2.8,2.4,accentMat);
+        addWall(35,-133,9,1,2.8,damagedWallMat);
+        addWall(70,-141,1,8,3.2,brickMat);
+
+        // Bサイト：反対側に広場を設け、中央からもBメインからも進入可能。
+        addWall(126,-132,18,1.2,4.5,plasterMat);
+        addWall(153,-122,1.2,18,4.5,brickMat);
+        addWall(126,-113,18,1.2,4.5,brickMat);
+        addWall(126,-122,1.2,18,4.5,plasterMat);
+        addBox(139,-125,3.2,2.2,2.6,stoneMat);
+        addBox(149,-119,2.6,1.8,2.6,accentMat);
+        addBox(139,-137,4,2.8,2.4,roofMat);
+        addWall(160,-141,9,1,2.8,damagedWallMat);
+        addWall(116,-141,1,8,3.2,plasterMat);
+
+        // 防衛側スポーン前の広場と、A/Bへ分かれる2本の出口。
+        addWall(87,-151,1.2,10,4.5,stoneMat);
+        addWall(109,-151,1.2,10,4.5,stoneMat);
+        addWall(78,-148,10,1.2,4,brickMat);
+        addWall(118,-148,10,1.2,4,plasterMat);
+        // 中央のランドマーク：時計塔風の柱（通行を塞がない位置）。
+        addBox(98,-88,3.4,10,3.4,brickMat);
+        addBox(98,-88,4.2,0.7,4.2,roofMat);
+
+        // 街中の小型遮蔽物。
+        addBox(73,-55,2.2,2.1,2.2,stoneMat);
+        addBox(123,-55,2.2,2.1,2.2,stoneMat);
+        addBox(73,-125,2.2,2.1,2.2,stoneMat);
+        addBox(123,-125,2.2,2.1,2.2,stoneMat);
+        addBox(98,-119,2.4,1.8,2.4,accentMat);
+
+        // マップ外周。
+        const boundaryMat=new THREE.MeshStandardMaterial({color:0x373b3d,roughness:0.95});
         addBox(98,-163,154,5,2,boundaryMat);
         addBox(98,-21,154,5,2,boundaryMat);
         addBox(21,-92,2,5,142,boundaryMat);
@@ -2543,9 +2583,9 @@
 
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
         // 遮蔽物や建物の中に重ならない安全な位置を探して開始・復帰
-        // プレイヤー・味方チームの開始位置。敵チームは反対側に配置する
-        const PLAYER_TEAM_SPAWN = { x: 30, z: -30 };
-        const ENEMY_TEAM_SPAWN = { x: 160, z: -30 };
+        // 攻撃側・防衛側の開始位置。マップ両端に配置する
+        const PLAYER_TEAM_SPAWN = { x: 98, z: -30 };
+        const ENEMY_TEAM_SPAWN = { x: 98, z: -153 };
         function findCityStartPosition() {
             return { x: PLAYER_TEAM_SPAWN.x, z: PLAYER_TEAM_SPAWN.z };
         }
@@ -3399,7 +3439,7 @@
             hud.style.display = 'block';
         }
         function getCpuSpawnPosition(usedPositions, team) {
-            // 自分・味方は左上、敵は右上の固定スポーン地点を基準にする。
+            // 攻撃側は北側、守備側は南側の固定スポーン地点を基準にする。
             const base = team === playerTeam ? PLAYER_TEAM_SPAWN : ENEMY_TEAM_SPAWN;
             const offsets = team === playerTeam
                 ? [[-5,5],[5,5]]
