@@ -3076,36 +3076,45 @@
                     moveSpeed = distanceToPlayer > 3 ? 0.12 : 0;
                     dummy.coverPosition = null;
                 } else if (roundModeActive) {
-                    // チームデスマッチでは、敵を視認していないCPUも相手チームの陣地へ前進する
+                    // 敵を見失っているCPUは、敵の現在地へ一直線に向かわず担当エリアを確保する。
+                    // 3本の戦術レーン：Aメイン、MID、Bメイン。攻守で到着地点を変える。
                     dummy.coverPosition = null;
-                    const enemyBase = dummy.team === playerTeam ? ENEMY_TEAM_SPAWN : PLAYER_TEAM_SPAWN;
-                    // CPUごとに別々の進軍地点を割り当て、同じ一点へ固まって進まないようにする。
                     const slot = Math.abs(dummy.aiSlot || 0);
-                    const laneAngle = slot * 2.399963229728653;
-                    const laneRadius = 5.5 + (slot % 3) * 2.0;
-                    const individualTargetX = Math.max(areaBounds.minX + 2, Math.min(areaBounds.maxX - 2, enemyBase.x + Math.cos(laneAngle) * laneRadius));
-                    const individualTargetZ = Math.max(areaBounds.minZ + 2, Math.min(areaBounds.maxZ - 2, enemyBase.z + Math.sin(laneAngle) * laneRadius));
-                    const baseDx = individualTargetX - dummy.group.position.x;
-                    const baseDz = individualTargetZ - dummy.group.position.z;
-                    const baseDistance = Math.hypot(baseDx, baseDz);
-                    if (baseDistance > 2.5) {
-                        // 個別の進軍地点まで、障害物を避ける通行可能ルートを選ぶ。
+                    const laneIndex = (Math.floor(slot / 2) + (dummy.team === playerTeam ? 0 : 1)) % 3;
+                    const isAttacking = dummy.team !== playerTeam;
+                    const tacticalRoutes = isAttacking
+                        ? [
+                            { x: 55, z: -128 },  // AサイトへAメインから進入
+                            { x: 98, z: -116 },  // MIDを確保して中央から進入
+                            { x: 145, z: -128 }  // BサイトへBメインから進入
+                        ]
+                        : [
+                            { x: 67, z: -118 },  // Aリンク側を守る
+                            { x: 98, z: -94 },   // MIDを監視する
+                            { x: 129, z: -118 }  // Bリンク側を守る
+                        ];
+                    const routeTarget = tacticalRoutes[laneIndex];
+                    const individualTargetX = routeTarget.x + ((slot % 2) ? 2.5 : -2.5);
+                    const individualTargetZ = routeTarget.z + ((Math.floor(slot / 3) % 2) ? 2.5 : -2.5);
+                    const routeDistance = Math.hypot(individualTargetX - dummy.group.position.x, individualTargetZ - dummy.group.position.z);
+                    if (routeDistance > 3.2) {
+                        // 担当レーンまで障害物を避けて移動する。
                         const waypoint = getCpuNavigationWaypoint(dummy, individualTargetX, individualTargetZ, areaBounds, delta);
                         const routeDx = waypoint.x - dummy.group.position.x;
                         const routeDz = waypoint.z - dummy.group.position.z;
                         moveDir = Math.atan2(routeDz, routeDx);
-                        moveSpeed = 0.12;
+                        moveSpeed = isAttacking ? 0.13 : 0.115;
                         dummy.group.rotation.y = Math.atan2(routeDx, routeDz);
                     } else {
-                        // 陣地に到着したら周囲を警戒しながら小さく移動する
+                        // 到着後はサイト周辺を警戒し、同じ場所に固まらないよう小さく巡回する。
                         dummy.wanderTimer += delta;
                         if (dummy.wanderTimer > dummy.wanderInterval) {
                             dummy.moveDir = Math.random() * Math.PI * 2;
-                            dummy.wanderInterval = 2 + Math.random() * 2;
+                            dummy.wanderInterval = 2.5 + Math.random() * 2;
                             dummy.wanderTimer = 0;
                         }
                         moveDir = dummy.moveDir;
-                        moveSpeed = 0.04;
+                        moveSpeed = 0.035;
                         dummy.group.rotation.y = moveDir;
                     }
                 } else {
