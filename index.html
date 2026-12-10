@@ -1178,9 +1178,8 @@
 
         // Edge / Safari の iPad は userAgent がPC扱いになることがあるため、タッチ対応も判定する
         const isIPadOS = /Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-        const hasTouchInput = (navigator.maxTouchPoints || 0) > 0 ||
-            ('ontouchstart' in window) ||
-            (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        // タッチ対応PCをスマホ扱いしない。iPhone/iPad/Androidとcoarse pointerだけをタッチ端末として扱う。
+        const hasTouchInput = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
         const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || isIPadOS || hasTouchInput;
         const isTablet = window.innerWidth > 600 && (isIPadOS || /iPad|Android/i.test(navigator.userAgent) || hasTouchInput);
 
@@ -1353,15 +1352,6 @@
 
         // 参考画像の真上配置を基準にしたオリジナルマップ全体。
         // 上：ATTACKER SPAWN / 左：A / 中央：MID / 右：B / 下：DEFENDER SPAWN
-        const mapEdgeWallMat=new THREE.MeshStandardMaterial({color:0x66594e,roughness:0.96});
-        for(let i=0;i<MAP_WALKABLE_POLYGON.length;i++){
-            const [x1,z1]=MAP_WALKABLE_POLYGON[i], [x2,z2]=MAP_WALKABLE_POLYGON[(i+1)%MAP_WALKABLE_POLYGON.length];
-            const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
-            if(length<0.1) continue;
-            const thickness=1.7,wallHeight=10;
-            if(Math.abs(dx)>=Math.abs(dz)) addWall((x1+x2)/2,(z1+z2)/2,length+thickness,thickness,wallHeight,mapEdgeWallMat);
-            else addWall((x1+x2)/2,(z1+z2)/2,thickness,length+thickness,wallHeight,mapEdgeWallMat);
-        }
         addBuilding(48,-48,18,15,8,plasterMat); addBuilding(148,-48,18,15,8,brickMat);
         addBuilding(31,-102,12,18,8,brickMat); addBuilding(169,-101,12,18,8,plasterMat);
         addBuilding(49,-145,16,10,7,damagedWallMat); addBuilding(147,-145,16,10,7,plasterMat);
