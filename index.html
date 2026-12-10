@@ -1311,7 +1311,8 @@
         const accentMat=new THREE.MeshStandardMaterial({color:0x496c70,roughness:0.85});
         const roofMat=new THREE.MeshStandardMaterial({color:0x704b3d,roughness:0.9});
 
-        // 外周の建物群。完全な箱で塞がず、建物の間を移動できるようにする。
+        // 参考画像に合わせた3レーン構造：上が攻撃側、下が防衛側、左A・中央MID・右B。
+        // 外周の建物。スポーン地点の中央は空け、左右に建物を寄せる。
         addBuilding(35,-48,18,18,8,plasterMat);
         addBuilding(161,-48,18,18,8,brickMat);
         addBuilding(35,-100,18,20,8,brickMat);
@@ -1321,75 +1322,89 @@
         addBuilding(79,-143,17,14,7,brickMat);
         addBuilding(117,-143,17,14,7,plasterMat);
 
-        // Aメイン：左側からAサイトへ。角を複数作り、長い直線射線を避ける。
-        addWall(39,-66,1.4,25,5,brickMat);
+        // A MAIN〜A LOBBY：左側を折れ曲がるルートにして、Aサイトへ接続。
+        addWall(39,-67,1.4,24,5,brickMat);
         addWall(39,-101,1.4,22,5,brickMat);
-        addWall(66,-63,1.4,20,5,plasterMat);
-        addWall(66,-96,1.4,24,5,plasterMat);
-        addWall(48,-82,9,1.2,3.2,stoneMat);
-        addWall(58,-105,9,1.2,3.2,stoneMat);
-        addArch(52,-111,'x',8,roofMat);
+        addWall(66,-64,1.4,20,5,plasterMat);
+        addWall(66,-94,1.4,22,5,plasterMat);
+        addWall(49,-78,10,1.2,3.4,stoneMat);
+        addWall(58,-99,10,1.2,3.4,stoneMat);
+        addWall(48,-108,1.2,9,4.2,accentMat);
+        addArch(52,-115,'x',8,roofMat);
 
-        // Bメイン：右側からBサイトへ。A側とは異なる曲がり方にする。
-        addWall(130,-63,1.4,20,5,plasterMat);
-        addWall(130,-96,1.4,24,5,plasterMat);
-        addWall(157,-66,1.4,25,5,brickMat);
+        // B MAIN〜B LOBBY：右側はA側と対応するが、角の位置を少しずらす。
+        addWall(130,-64,1.4,20,5,plasterMat);
+        addWall(130,-96,1.4,23,5,plasterMat);
+        addWall(157,-67,1.4,24,5,brickMat);
         addWall(157,-101,1.4,22,5,brickMat);
-        addWall(138,-82,9,1.2,3.2,stoneMat);
-        addWall(148,-105,9,1.2,3.2,stoneMat);
-        addArch(144,-111,'x',8,roofMat);
+        addWall(138,-80,10,1.2,3.4,stoneMat);
+        addWall(148,-102,10,1.2,3.4,stoneMat);
+        addWall(148,-111,1.2,9,4.2,accentMat);
+        addArch(144,-115,'x',8,roofMat);
 
-        // MID TOP〜MID COURTYARD〜MARKET。左右サイトをつなぐ中央の主ルート。
-        addWall(84,-64,1.2,20,5,brickMat);
-        addWall(112,-64,1.2,20,5,plasterMat);
-        addWall(84,-91,1.2,17,5,plasterMat);
-        addWall(112,-91,1.2,17,5,brickMat);
-        addWall(91,-78,8,1.1,3.4,stoneMat);
-        addWall(105,-100,8,1.1,3.4,stoneMat);
-        addArch(98,-109,'x',9,roofMat);
+        // MID TOP：攻撃側スポーンから中央へ降りる入口と、左右に分かれる細道。
+        addWall(84,-61,1.2,18,5,brickMat);
+        addWall(112,-61,1.2,18,5,plasterMat);
+        addWall(91,-69,8,1.1,3.4,stoneMat);
+        addWall(105,-76,8,1.1,3.4,stoneMat);
+        addWall(77,-78,1.2,12,4.5,accentMat);
+        addWall(119,-78,1.2,12,4.5,accentMat);
 
-        // MIDからA/Bへ抜けるリンク。建物の角を使って複数の進入角を用意。
-        addWall(74,-91,1.2,16,4.5,accentMat);
-        addWall(122,-91,1.2,16,4.5,accentMat);
-        addWall(76,-111,10,1.2,4,stoneMat);
-        addWall(120,-111,10,1.2,4,stoneMat);
+        // MID COURTYARD〜MID CATWALK：中央に広場を残し、左右の小道と上下の通路を作る。
+        addWall(84,-91,1.2,18,5,plasterMat);
+        addWall(112,-91,1.2,18,5,brickMat);
+        addWall(91,-88,8,1.1,3.2,stoneMat);
+        addWall(105,-101,8,1.1,3.2,stoneMat);
+        addWall(74,-94,1.2,18,4.5,accentMat);
+        addWall(122,-94,1.2,18,4.5,accentMat);
+        addWall(79,-108,9,1.1,3.5,stoneMat);
+        addWall(117,-108,9,1.1,3.5,stoneMat);
+        addArch(98,-111,'x',9,roofMat);
 
-        // Aサイト：小さな広場、壁、箱を配置。サイト内部は歩ける空間を残す。
-        addWall(43,-122,1.2,18,4.5,brickMat);
-        addWall(62,-132,18,1.2,4.5,plasterMat);
-        addWall(70,-122,1.2,18,4.5,plasterMat);
-        addBox(51,-124,3.2,2.2,2.6,stoneMat);
-        addBox(61,-119,2.6,1.8,2.6,roofMat);
-        addBox(55,-137,4,2.8,2.4,accentMat);
-        addWall(35,-133,9,1,2.8,damagedWallMat);
-        addWall(70,-141,1,8,3.2,brickMat);
+        // MID LINK：中央広場からA/Bロビーへ左右に分岐。壁を連続させず抜け道を残す。
+        addWall(68,-116,10,1.1,3.8,stoneMat);
+        addWall(128,-116,10,1.1,3.8,stoneMat);
+        addWall(77,-121,1.2,9,4.2,accentMat);
+        addWall(119,-121,1.2,9,4.2,accentMat);
 
-        // Bサイト：反対側に広場を設け、中央からもBメインからも進入可能。
-        addWall(126,-132,18,1.2,4.5,plasterMat);
-        addWall(153,-122,1.2,18,4.5,brickMat);
-        addWall(126,-113,18,1.2,4.5,brickMat);
-        addWall(126,-122,1.2,18,4.5,plasterMat);
-        addBox(139,-125,3.2,2.2,2.6,stoneMat);
-        addBox(149,-119,2.6,1.8,2.6,accentMat);
-        addBox(139,-137,4,2.8,2.4,roofMat);
-        addWall(160,-141,9,1,2.8,damagedWallMat);
-        addWall(116,-141,1,8,3.2,plasterMat);
+        // A SITE：左下の広場。複数の入口と内部遮蔽物を配置。
+        addWall(43,-124,1.2,18,4.5,brickMat);
+        addWall(62,-134,18,1.2,4.5,plasterMat);
+        addWall(70,-124,1.2,18,4.5,plasterMat);
+        addWall(35,-140,9,1,2.8,damagedWallMat);
+        addWall(70,-143,1,8,3.2,brickMat);
+        addBox(51,-125,3.2,2.2,2.6,stoneMat);
+        addBox(61,-120,2.6,1.8,2.6,roofMat);
+        addBox(55,-138,4,2.8,2.4,accentMat);
 
-        // 防衛側スポーン前の広場と、A/Bへ分かれる2本の出口。
+        // B SITE：右下の広場。Aサイトと同じ規模で、複数方向から進入可能。
+        addWall(126,-134,18,1.2,4.5,plasterMat);
+        addWall(153,-124,1.2,18,4.5,brickMat);
+        addWall(126,-115,18,1.2,4.5,brickMat);
+        addWall(126,-124,1.2,18,4.5,plasterMat);
+        addWall(160,-140,9,1,2.8,damagedWallMat);
+        addWall(116,-143,1,8,3.2,plasterMat);
+        addBox(139,-126,3.2,2.2,2.6,stoneMat);
+        addBox(149,-120,2.6,1.8,2.6,accentMat);
+        addBox(139,-138,4,2.8,2.4,roofMat);
+
+        // DEFENDER SPAWN：下側中央の広場。A/B/MIDへ出られる3方向の出口。
         addWall(87,-151,1.2,10,4.5,stoneMat);
         addWall(109,-151,1.2,10,4.5,stoneMat);
         addWall(78,-148,10,1.2,4,brickMat);
         addWall(118,-148,10,1.2,4,plasterMat);
-        // 中央のランドマーク：時計塔風の柱（通行を塞がない位置）。
-        addBox(98,-88,3.4,10,3.4,brickMat);
-        addBox(98,-88,4.2,0.7,4.2,roofMat);
+        addWall(93,-137,1.1,7,3.5,accentMat);
+        addWall(103,-137,1.1,7,3.5,accentMat);
 
-        // 街中の小型遮蔽物。
+        // MIDのランドマークは中央の射線と通行を妨げない位置に寄せる。
+        addBox(98,-96,2.4,7,2.4,brickMat);
+        addBox(98,-96,3.1,0.7,3.1,roofMat);
+
+        // 小型遮蔽物。主要な通路の幅を確保する。
         addBox(73,-55,2.2,2.1,2.2,stoneMat);
         addBox(123,-55,2.2,2.1,2.2,stoneMat);
-        addBox(73,-125,2.2,2.1,2.2,stoneMat);
-        addBox(123,-125,2.2,2.1,2.2,stoneMat);
-        addBox(98,-119,2.4,1.8,2.4,accentMat);
+        addBox(73,-130,2.2,2.1,2.2,stoneMat);
+        addBox(123,-130,2.2,2.1,2.2,stoneMat);
 
         // マップ外周。
         const boundaryMat=new THREE.MeshStandardMaterial({color:0x373b3d,roughness:0.95});
@@ -1397,23 +1412,6 @@
         addBox(98,-21,154,5,2,boundaryMat);
         addBox(21,-92,2,5,142,boundaryMat);
         addBox(175,-92,2,5,142,boundaryMat);
-
-        // 主な通路を絞り、広い空間をそのまま走り抜けられないようにする。
-        // 既存のルートを塞がず、壁の張り出しで通れる幅をおよそ8〜11mに調整。
-        addWall(46,-77,1.15,18,4.6,brickMat);
-        addWall(60,-94,1.15,17,4.6,plasterMat);
-        addWall(48,-103,7,1.1,3.2,stoneMat);
-        addWall(136,-77,1.15,18,4.6,plasterMat);
-        addWall(150,-94,1.15,17,4.6,brickMat);
-        addWall(138,-103,7,1.1,3.2,stoneMat);
-        addWall(90,-75,1.1,16,4.5,brickMat);
-        addWall(106,-94,1.1,16,4.5,plasterMat);
-        addWall(96,-102,6,1.1,3.1,stoneMat);
-        // MIDとサイトの接続部にも角を追加し、正面から見通せる距離を短くする。
-        addWall(77,-119,1.1,9,3.6,accentMat);
-        addWall(119,-119,1.1,9,3.6,accentMat);
-        addWall(51,-116,7,1.1,3.2,stoneMat);
-        addWall(145,-116,7,1.1,3.2,stoneMat);
 
         // ---- 街並みのディテールと戦闘エリアの個性 ----
         const decalMatA=new THREE.MeshStandardMaterial({color:0x9b7959,roughness:1,transparent:true,opacity:0.58});
@@ -1447,21 +1445,21 @@
         }
 
         // MID：小さな市場通り。屋台・看板・街灯で、中央広場と細い抜け道を見分けやすくする。
-        addGroundMark(98,-88,23,19,decalMatB);
-        addMarketStall(89,-86,1);
-        addMarketStall(107,-86,-1);
-        addVisualBox(98,5.35,-88,5.2,0.34,0.55,trimMat);
-        addVisualBox(98,5.95,-88,3.5,0.72,0.22,signMat);
-        addStreetLamp(81,-78);
-        addStreetLamp(115,-78);
+        addGroundMark(98,-101,23,19,decalMatB);
+        addMarketStall(89,-100,1);
+        addMarketStall(107,-100,-1);
+        addVisualBox(98,5.35,-101,5.2,0.34,0.55,trimMat);
+        addVisualBox(98,5.95,-101,3.5,0.72,0.22,signMat);
+        addStreetLamp(81,-88);
+        addStreetLamp(115,-88);
         // 中央ランドマークに時計盤と縁取りを追加
         const clockFaceMat=new THREE.MeshStandardMaterial({color:0xe2d2ad,roughness:0.7});
         const clockFace=new THREE.Mesh(new THREE.CircleGeometry(1.05,24),clockFaceMat);
-        clockFace.position.set(98,7.2,-86.24);
+        clockFace.position.set(98,7.2,-99.24);
         clockFace.userData.blocksShots=false;
         scene.add(clockFace);
-        addVisualBox(98,7.2,-86.08,0.08,1.25,0.08,woodMat);
-        addVisualBox(98.32,7.2,-86.08,0.68,0.08,0.08,woodMat);
+        addVisualBox(98,7.2,-99.08,0.08,1.25,0.08,woodMat);
+        addVisualBox(98.32,7.2,-99.08,0.68,0.08,0.08,woodMat);
 
         // A側：ロビーからサイトへ続く路地、植木鉢、アーチ、サイト床の区画表示。
         addGroundMark(54,-126,24,17,decalMatA);
