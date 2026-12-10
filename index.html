@@ -3079,6 +3079,23 @@
                     moveDir = dummy.moveDir;
                 }
 
+                // 敵へ直線で向かうと壁や建物の角に詰まりやすいため、進行方向の少し先を確認する。
+                // 進路が塞がれている場合は既存の障害物ナビゲーションで迂回する。
+                if (chasing && moveSpeed > 0.02) {
+                    const probeDistance = 1.6;
+                    const probeX = dummy.group.position.x + Math.cos(moveDir) * probeDistance;
+                    const probeZ = dummy.group.position.z + Math.sin(moveDir) * probeDistance;
+                    const blockedAhead = checkCollision(probeX, probeZ, 0.78, dummy.group.position.y, dummy.group.position.y + 2.35);
+                    if (blockedAhead) {
+                        const detour = getCpuNavigationWaypoint(dummy, targetX, targetZ, areaBounds, delta);
+                        const detourX = detour.x - dummy.group.position.x;
+                        const detourZ = detour.z - dummy.group.position.z;
+                        if (Math.hypot(detourX, detourZ) > 0.2) {
+                            moveDir = Math.atan2(detourZ, detourX);
+                            moveSpeed = Math.max(moveSpeed, 0.11);
+                        }
+                    }
+                }
                 // 味方同士が重ならないように軽く押し広げる
                 let separationX = 0, separationZ = 0;
                 for (const ally of dummies) {
