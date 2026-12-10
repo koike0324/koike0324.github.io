@@ -3468,7 +3468,7 @@
             if(roundWon) playerMatchScore++; else opponentMatchScore++;
             roundTransition=true; clearInputState();
             roundBanner.textContent=(roundWon?'ROUND WIN！':'ROUND LOST')+'\n+'+(roundWon?3000:1900)+' credits';
-            matchOver = playerMatchScore >= 3 || opponentMatchScore >= 3 || roundNumber >= 6;
+            matchOver = playerMatchScore >= 5 || opponentMatchScore >= 5 || roundNumber >= 10;
             updateRoundHud();
             updateAliveHud();
             roundBanner.style.display='block';
@@ -3491,7 +3491,7 @@
             setTimeout(()=>{
                 if(!roundModeActive||matchOver) return;
                 roundBanner.style.display='none';
-                if(roundNumber===3) playerTeam=oppositeTeam(playerTeam);
+                if(roundNumber===5) playerTeam=oppositeTeam(playerTeam);
                 roundNumber++;
                 resetRoundActors();
                 openBuyPhase();
@@ -3765,7 +3765,7 @@
                 cpuCountSetting.hidden = selectedCombatMode !== 'tdm';
                 document.getElementById('combat-mode-status').textContent = selectedCombatMode === 'bomb'
                     ? '爆弾設置・解除モードは次の段階で実装します'
-                    : 'チームデスマッチ：6ラウンド制、先に3勝で勝利。3ラウンド終了後に攻守交代';
+                    : 'チームデスマッチ：10ラウンド制、先に5勝で勝利。5ラウンド終了後に攻守交代';
             });
         });
         startBackButton.addEventListener('click', () => {
