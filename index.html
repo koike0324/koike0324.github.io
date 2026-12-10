@@ -281,12 +281,15 @@
             pointer-events:none;
         }
         #health-hud {
-            position: fixed !important; display: block !important; visibility: visible !important;
-            opacity: 1 !important; z-index: 99999 !important;
-            left: 50% !important; right: auto !important;
-            bottom: max(18px, env(safe-area-inset-bottom)) !important;
-            top: auto !important; transform: translateX(-50%) !important;
-            width: min(300px, 46vw) !important; min-width: 190px;
+            position: fixed;
+            display: none;
+            visibility: visible;
+            opacity: 1;
+            z-index: 99999;
+            left: 50%; right: auto;
+            bottom: max(18px, env(safe-area-inset-bottom));
+            top: auto; transform: translateX(-50%);
+            width: min(300px, 46vw); min-width: 190px;
             padding: 10px 14px 11px; box-sizing: border-box;
             border: 2px solid rgba(255,255,255,.8); border-radius: 12px;
             background: rgba(5,12,20,.94); color: #fff;
@@ -298,7 +301,7 @@
         #health-bar-bg { height:11px; overflow:hidden; border-radius:8px; background:rgba(0,0,0,.65); border:1px solid rgba(255,255,255,.22); }
         #health-bar-fill { width:100%; height:100%; border-radius:8px; background:linear-gradient(90deg,#22c55e,#84cc16); transition:width .18s ease,background .18s ease; }
         @media (max-width:700px) {
-            #health-hud { bottom: max(18px, env(safe-area-inset-bottom)) !important; width:min(260px,44vw) !important; min-width:190px; padding:9px 12px 10px; }
+            #health-hud { bottom: max(18px, env(safe-area-inset-bottom)); width:min(260px,44vw); min-width:190px; padding:9px 12px 10px; }
             #health-label-row { margin-bottom:4px; font-size:10px; }
             #health-value { font-size:11px; }
             #health-bar-bg { height:9px; }
@@ -1394,6 +1397,23 @@
         addBox(98,-21,154,5,2,boundaryMat);
         addBox(21,-92,2,5,142,boundaryMat);
         addBox(175,-92,2,5,142,boundaryMat);
+
+        // 主な通路を絞り、広い空間をそのまま走り抜けられないようにする。
+        // 既存のルートを塞がず、壁の張り出しで通れる幅をおよそ8〜11mに調整。
+        addWall(46,-77,1.15,18,4.6,brickMat);
+        addWall(60,-94,1.15,17,4.6,plasterMat);
+        addWall(48,-103,7,1.1,3.2,stoneMat);
+        addWall(136,-77,1.15,18,4.6,plasterMat);
+        addWall(150,-94,1.15,17,4.6,brickMat);
+        addWall(138,-103,7,1.1,3.2,stoneMat);
+        addWall(90,-75,1.1,16,4.5,brickMat);
+        addWall(106,-94,1.1,16,4.5,plasterMat);
+        addWall(96,-102,6,1.1,3.1,stoneMat);
+        // MIDとサイトの接続部にも角を追加し、正面から見通せる距離を短くする。
+        addWall(77,-119,1.1,9,3.6,accentMat);
+        addWall(119,-119,1.1,9,3.6,accentMat);
+        addWall(51,-116,7,1.1,3.2,stoneMat);
+        addWall(145,-116,7,1.1,3.2,stoneMat);
 
         // ---- 街並みのディテールと戦闘エリアの個性 ----
         const decalMatA=new THREE.MeshStandardMaterial({color:0x9b7959,roughness:1,transparent:true,opacity:0.58});
@@ -3701,7 +3721,7 @@
                 roundBanner.textContent=matchResult+'\nあなた '+playerMatchScore+' - '+opponentMatchScore+' CPU';
                 setTimeout(()=>{
                     if(!roundModeActive) return;
-                    gameStarted=false; roundModeActive=false; roundTransition=false; isPaused=false;
+                    gameStarted=false; document.getElementById('health-hud').style.display='none'; roundModeActive=false; roundTransition=false; isPaused=false;
                     pauseOverlay.style.display='none'; roundHud.style.display='none'; document.getElementById('alive-hud').style.display='none'; roundBanner.style.display='none';
                     document.getElementById('role-skill-button').style.display='none';
                     pauseOpenButton.style.display='none';
@@ -3736,6 +3756,7 @@
             if (!gameStarted || !isPaused) return;
             clearInputState();
             gameStarted = false;
+            document.getElementById('health-hud').style.display = 'none';
             isPaused = false;
             roundModeActive = false;
             roundTransition = false;
@@ -4053,6 +4074,7 @@
                 targets.forEach(target => { const pos = findOpenPosition(1); target.position.set(pos.x,2+Math.random()*4,pos.z); target.scale.set(1,1,1); });
             }
             gameStarted = true;
+            document.getElementById('health-hud').style.display = 'block';
             roleSkillCooldown = 0;
             updateRoleSkillUI();
             roleSkillButton.style.display = 'block';
