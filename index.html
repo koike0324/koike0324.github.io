@@ -3005,12 +3005,18 @@
                     // チームデスマッチでは、敵を視認していないCPUも相手チームの陣地へ前進する
                     dummy.coverPosition = null;
                     const enemyBase = dummy.team === playerTeam ? ENEMY_TEAM_SPAWN : PLAYER_TEAM_SPAWN;
-                    const baseDx = enemyBase.x - dummy.group.position.x;
-                    const baseDz = enemyBase.z - dummy.group.position.z;
+                    // CPUごとに別々の進軍地点を割り当て、同じ一点へ固まって進まないようにする。
+                    const slot = Math.abs(dummy.aiSlot || 0);
+                    const laneAngle = slot * 2.399963229728653;
+                    const laneRadius = 5.5 + (slot % 3) * 2.0;
+                    const individualTargetX = Math.max(areaBounds.minX + 2, Math.min(areaBounds.maxX - 2, enemyBase.x + Math.cos(laneAngle) * laneRadius));
+                    const individualTargetZ = Math.max(areaBounds.minZ + 2, Math.min(areaBounds.maxZ - 2, enemyBase.z + Math.sin(laneAngle) * laneRadius));
+                    const baseDx = individualTargetX - dummy.group.position.x;
+                    const baseDz = individualTargetZ - dummy.group.position.z;
                     const baseDistance = Math.hypot(baseDx, baseDz);
-                    if (baseDistance > 4) {
-                        // 最短直線ではなく、中央の大型壁も避ける通行可能ルートを選ぶ。
-                        const waypoint = getCpuNavigationWaypoint(dummy, enemyBase.x, enemyBase.z, areaBounds, delta);
+                    if (baseDistance > 2.5) {
+                        // 個別の進軍地点まで、障害物を避ける通行可能ルートを選ぶ。
+                        const waypoint = getCpuNavigationWaypoint(dummy, individualTargetX, individualTargetZ, areaBounds, delta);
                         const routeDx = waypoint.x - dummy.group.position.x;
                         const routeDz = waypoint.z - dummy.group.position.z;
                         moveDir = Math.atan2(routeDz, routeDx);
@@ -3046,15 +3052,15 @@
                     const ax = dummy.group.position.x - ally.group.position.x;
                     const az = dummy.group.position.z - ally.group.position.z;
                     const d = Math.hypot(ax, az);
-                    if (d > 0.001 && d < 2.8) {
-                        const force = (2.8 - d) / 2.8;
+                    if (d > 0.001 && d < 3.8) {
+                        const force = (3.8 - d) / 3.8;
                         separationX += ax / d * force;
                         separationZ += az / d * force;
                     }
                 }
                 if (Math.hypot(separationX, separationZ) > 0.05) {
-                    moveDir = Math.atan2(Math.sin(moveDir) * moveSpeed + separationZ * 0.10,
-                        Math.cos(moveDir) * moveSpeed + separationX * 0.10);
+                    moveDir = Math.atan2(Math.sin(moveDir) * moveSpeed + separationZ * 0.16,
+                        Math.cos(moveDir) * moveSpeed + separationX * 0.16);
                     moveSpeed = Math.min(0.19, moveSpeed + Math.hypot(separationX,separationZ) * 0.035);
                 }
 
