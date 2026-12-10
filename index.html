@@ -2302,11 +2302,11 @@
                 if (!hit || hit.object.userData.blocksShots) continue;
 
                 const remotePlayerId = hit.object.userData.remotePlayerId;
-                const isHeadshotWeapon = currentWeapon === 'pistol' || currentWeapon === 'sniper' || currentWeapon === 'rifle';
+                const isHeadshotWeapon = currentWeapon === 'pistol' || currentWeapon === 'sniper' || currentWeapon === 'rifle' || currentWeapon === 'shotgun';
                 const isHeadshot = hit.object.userData.isHead === true;
                 if (remotePlayerId) {
                     let remoteDamage = isHeadshotWeapon && isHeadshot ? 100 : pelletDamage;
-                    if (isShotgun && hit.distance > 10) {
+                    if (isShotgun && !isHeadshot && hit.distance > 10) {
                         remoteDamage = Math.max(1, Math.round(pelletDamage * (1 - (hit.distance - 10) / 18)));
                     }
                     damagedPlayers.set(remotePlayerId, (damagedPlayers.get(remotePlayerId) || 0) + remoteDamage);
@@ -2337,7 +2337,7 @@
                 let actualDamage = isHeadshotWeapon && isHeadshot
                     ? (currentWeapon === 'rifle' ? 100 : dummy.maxHealth)
                     : pelletDamage;
-                if (isShotgun && hit.distance > 10) {
+                if (isShotgun && !isHeadshot && hit.distance > 10) {
                     actualDamage = Math.max(1, Math.round(pelletDamage * (1 - (hit.distance - 10) / 18)));
                 }
                 if (hit.object === dummy.head && !isHeadshotWeapon) actualDamage = Math.min(100, Math.round(actualDamage * 1.5));
