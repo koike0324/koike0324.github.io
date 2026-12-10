@@ -2675,12 +2675,6 @@
         });
 
         function checkCollision(x, z, radius, bottomY = 0, topY = 1.8) {
-            // 地面の外（参考画像でグレーではない部分）へは移動できない。
-            if (!isInsideWalkableMap(x,z)) return true;
-            for(let i=0;i<8;i++){
-                const angle=(Math.PI*2*i)/8;
-                if(!isInsideWalkableMap(x+Math.cos(angle)*radius,z+Math.sin(angle)*radius)) return true;
-            }
             for (const c of colliders) {
                 if (c.type === 'ellipse') continue;
                 // 障害物とキャラクターの縦方向が重なる場合だけ判定する
