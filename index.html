@@ -3599,7 +3599,7 @@
                     return;
                 }
                 dashDirection.copy(forward);
-                dashTimeRemaining = 0.36;
+                dashTimeRemaining = 0.48;
                 dashCarrySpeed = 0;
                 velocityY = Math.max(velocityY, 0.27);
                 isGrounded = false;
@@ -3921,13 +3921,13 @@
             // ダッシュ中は前方への推進力を加え、通常の衝突判定を通して移動させる
             if (dashTimeRemaining > 0) {
                 const dashFrame = Math.min(delta, dashTimeRemaining);
-                moveVec.addScaledVector(dashDirection, 0.40 * dashFrame * 60);
+                moveVec.addScaledVector(dashDirection, 0.55 * dashFrame * 60);
                 dashTimeRemaining = Math.max(0, dashTimeRemaining - delta);
-                if (dashTimeRemaining === 0) dashCarrySpeed = 0.28;
+                if (dashTimeRemaining === 0) dashCarrySpeed = 0.40;
             } else if (dashCarrySpeed > 0.015) {
                 // ラッシュ終了後も少しだけ前進慣性を残し、なめらかに減速させる
                 moveVec.addScaledVector(dashDirection, dashCarrySpeed * frameScale);
-                dashCarrySpeed *= Math.pow(0.90, frameScale);
+                dashCarrySpeed *= Math.pow(0.93, frameScale);
             } else {
                 dashCarrySpeed = 0;
             }
