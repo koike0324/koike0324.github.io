@@ -190,6 +190,8 @@
         #fire-button.mobile-visible { display: flex; }
         #jump-button { bottom: 40px; right: 160px; width: 80px; height: 80px; background: rgba(50, 150, 255, 0.6); display: none; }
         #jump-button.mobile-visible { display: flex; }
+        #crouch-button { bottom: 130px; right: 160px; width: 80px; height: 80px; background: rgba(40, 190, 150, 0.68); font-size: 13px; display: none; }
+        #crouch-button.mobile-visible { display: flex; }
         #reload-button { bottom: 40px; right: 40px; width: 80px; height: 80px; background: rgba(80, 80, 80, 0.8); font-size: 13px; display: none; }
         #reload-button.mobile-visible { display: flex; }
 
@@ -594,6 +596,13 @@
                 position: fixed !important; top: auto !important; right: 90px !important;
                 bottom: 12px !important; left: auto !important;
                 width: 58px !important; height: 58px !important; font-size: 12px !important; z-index: 35 !important;
+            }
+            html.mobile-layout #crouch-button {
+                position: fixed !important; top: auto !important;
+                right: calc(var(--hud-fire) + 2 * var(--hud-edge)) !important;
+                bottom: calc(2 * var(--hud-small) + 3 * var(--hud-edge)) !important;
+                width: var(--hud-small) !important; height: var(--hud-small) !important;
+                font-size: clamp(9px, 1.7vmin, 12px) !important; z-index: 35 !important;
             }
             html.mobile-layout #reload-button {
                 position: fixed !important; top: auto !important; right: 90px !important;
@@ -1095,6 +1104,7 @@
         <div id="joystick-container"><div id="joystick-knob"></div></div>
         <div id="fire-button" class="btn">FIRE</div>
         <div id="jump-button" class="btn">JUMP</div>
+        <div id="crouch-button" class="btn">CROUCH</div>
         <div id="weapon-swap-button" class="btn">SWAP<br>GUN</div>
         <div id="reload-button" class="btn">RELOAD</div>
 
@@ -1104,6 +1114,7 @@
             <div>Click: 射撃 / 右クリック長押し: 覗く</div>
             <div>F: エイムアシスト ON/OFF</div>
             <div>Space: ジャンプ</div>
+            <div>C: しゃがみ / 移動中にC: スライディング</div>
             <div>R: リロード</div>
             <div>E: 武器切り替え</div>
         </div>
@@ -1725,7 +1736,15 @@
         // iPadでも開始時に地面と建物が確実に視界へ入るよう、初期視点を下向きにする
         let yaw = 0, pitch = -0.35, velocityY = 0, isGrounded = true;
         let moveF = 0, moveR = 0;
-        const playerPos = new THREE.Vector3(0, 1.6, 10);
+        const STANDING_EYE_HEIGHT = 1.6;
+        const CROUCH_EYE_HEIGHT = 1.05;
+        let playerEyeHeight = STANDING_EYE_HEIGHT;
+        let crouchInputHeld = false;
+        let slideTimer = 0;
+        const slideDuration = 0.72;
+        const slideStartSpeed = 0.42;
+        const slideDirection = new THREE.Vector3();
+        const playerPos = new THREE.Vector3(0, STANDING_EYE_HEIGHT, 10);
         const MOVE_SPEED = 0.15;
         const PLAYER_RADIUS = 0.5;
         const MAX_PLAYER_HP = 100;
@@ -1830,8 +1849,26 @@
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) clearInputState();
         });
+        function beginCrouchInput() {
+            crouchInputHeld = true;
+            if (!gameStarted || isPaused || !isGrounded || slideTimer > 0) return;
+            if (!(keys['w'] || moveF > 0.2)) return;
+            const forwardX = -Math.sin(yaw), forwardZ = -Math.cos(yaw);
+            const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+            slideDirection.set(forwardX * Math.max(0, moveF) + rightX * moveR, 0,
+                forwardZ * Math.max(0, moveF) + rightZ * moveR);
+            if (slideDirection.lengthSq() < 0.01) slideDirection.set(forwardX, 0, forwardZ);
+            slideDirection.normalize();
+            slideTimer = slideDuration;
+        }
+        function endCrouchInput() { crouchInputHeld = false; }
+
         window.addEventListener('keydown', e => {
             keys[e.key.toLowerCase()] = true;
+            if (e.key.toLowerCase() === 'c' && !e.repeat) {
+                e.preventDefault();
+                beginCrouchInput();
+            }
             if (e.key === ' ') {
                 e.preventDefault();
                 if (isGrounded) {
@@ -1854,6 +1891,7 @@
         });
         window.addEventListener('keyup', e => {
             keys[e.key.toLowerCase()] = false;
+            if (e.key.toLowerCase() === 'c') endCrouchInput();
         });
 
         renderer.domElement.addEventListener('click', () => {
@@ -2358,6 +2396,18 @@
                 isGrounded = false;
             }
         });
+        const crouchButton = document.getElementById('crouch-button');
+        crouchButton.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            beginCrouchInput();
+            if (e.pointerId !== undefined && crouchButton.setPointerCapture) {
+                try { crouchButton.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+        });
+        const releaseCrouchButton = () => endCrouchInput();
+        crouchButton.addEventListener('pointerup', releaseCrouchButton);
+        crouchButton.addEventListener('pointercancel', releaseCrouchButton);
+        crouchButton.addEventListener('lostpointercapture', releaseCrouchButton);
         document.getElementById('weapon-swap-button').addEventListener('pointerdown', e => {
             e.preventDefault();
             swapWeapon();
@@ -2411,7 +2461,10 @@
         }
         function respawnPlayer() {
             const spawn = findCityStartPosition();
-            playerPos.set(spawn.x, getGroundHeightAt(spawn.x,spawn.z) + 1.6, spawn.z);
+            playerEyeHeight = STANDING_EYE_HEIGHT;
+            crouchInputHeld = false;
+            slideTimer = 0;
+            playerPos.set(spawn.x, getGroundHeightAt(spawn.x,spawn.z) + STANDING_EYE_HEIGHT, spawn.z);
             playerHP = MAX_PLAYER_HP;
             playerDeathPending = false;
             updatePlayerHealthUI();
@@ -3421,11 +3474,11 @@
         });
         function applyControlMode() {
             const screenMode = selectedControlMode === 'screen';
-            ['joystick-container','fire-button','jump-button','weapon-swap-button','reload-button','ads-button'].forEach(id => {
+            ['joystick-container','fire-button','jump-button','crouch-button','weapon-swap-button','reload-button','ads-button'].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.classList.toggle('mobile-visible', screenMode);
-                el.style.display = screenMode ? (id === 'joystick-container' || id === 'fire-button' || id === 'jump-button' || id === 'weapon-swap-button' || id === 'reload-button' ? 'block' : 'flex') : 'none';
+                el.style.display = screenMode ? (id === 'joystick-container' || id === 'fire-button' || id === 'jump-button' || id === 'crouch-button' || id === 'weapon-swap-button' || id === 'reload-button' ? 'block' : 'flex') : 'none';
             });
             document.getElementById('controls-guide').classList.toggle('hidden', screenMode);
         }
@@ -3798,7 +3851,14 @@
             );
             // 斜め移動でも前後左右と同じ速度にする
             if (moveVec.lengthSq() > 1) moveVec.normalize();
-            moveVec.multiplyScalar(MOVE_SPEED * frameScale);
+            const crouchingNow = crouchInputHeld || slideTimer > 0;
+            moveVec.multiplyScalar(MOVE_SPEED * (crouchingNow ? 0.62 : 1) * frameScale);
+            if (slideTimer > 0) {
+                const slideProgress = slideTimer / slideDuration;
+                const slideSpeed = slideStartSpeed * (0.35 + 0.65 * slideProgress);
+                moveVec.addScaledVector(slideDirection, slideSpeed * frameScale);
+                slideTimer = Math.max(0, slideTimer - delta);
+            }
             // ダッシュ中は前方への推進力を加え、通常の衝突判定を通して移動させる
             if (dashTimeRemaining > 0) {
                 const dashFrame = Math.min(delta, dashTimeRemaining);
@@ -3807,16 +3867,18 @@
             }
 
             // プレイヤーの当たり判定を細分化。コンテナ角へのめり込みと高速移動時の貫通を防ぐ。
+            const targetEyeHeight = (crouchInputHeld || slideTimer > 0) ? CROUCH_EYE_HEIGHT : STANDING_EYE_HEIGHT;
+            playerEyeHeight += (targetEyeHeight - playerEyeHeight) * Math.min(1, delta * 14);
             const resolvedPlayer = moveWithCollision(
                 playerPos.x, playerPos.z, moveVec.x, moveVec.z,
-                PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + 0.2, WORLD_BOUNDS
+                PLAYER_RADIUS, playerPos.y - playerEyeHeight, playerPos.y + 0.2, WORLD_BOUNDS
             );
             playerPos.x = resolvedPlayer.x;
             playerPos.z = resolvedPlayer.z;
 
             velocityY -= 0.019 * frameScale;
             playerPos.y += velocityY * frameScale;
-            const groundEyeHeight = getGroundHeightAt(playerPos.x,playerPos.z) + 1.6;
+            const groundEyeHeight = getGroundHeightAt(playerPos.x,playerPos.z) + playerEyeHeight;
             if (playerPos.y <= groundEyeHeight) {
                 playerPos.y = groundEyeHeight;
                 velocityY = 0;
