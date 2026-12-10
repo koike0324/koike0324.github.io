@@ -1338,6 +1338,24 @@
         const accentMat=new THREE.MeshStandardMaterial({color:0x496c70,roughness:0.85});
         const roofMat=new THREE.MeshStandardMaterial({color:0x704b3d,roughness:0.9});
 
+        // グレー以外の空白が見えないよう、歩ける床の外周を高い市街地の壁で囲う。
+        // ポリゴンの各辺に沿って壁を自動配置し、移動・射線も遮る。
+        const mapEdgeWallMat=new THREE.MeshStandardMaterial({color:0x66594e,roughness:0.96});
+        for(let i=0;i<MAP_WALKABLE_POLYGON.length;i++){
+            const [x1,z1]=MAP_WALKABLE_POLYGON[i];
+            const [x2,z2]=MAP_WALKABLE_POLYGON[(i+1)%MAP_WALKABLE_POLYGON.length];
+            const dx=x2-x1, dz=z2-z1;
+            const length=Math.hypot(dx,dz);
+            if(length<0.1) continue;
+            const thickness=1.6;
+            const wallHeight=10;
+            if(Math.abs(dx)>=Math.abs(dz)){
+                addWall((x1+x2)/2,(z1+z2)/2,length+thickness,thickness,wallHeight,mapEdgeWallMat);
+            }else{
+                addWall((x1+x2)/2,(z1+z2)/2,thickness,length+thickness,wallHeight,mapEdgeWallMat);
+            }
+        }
+
         // 参考画像に合わせた3レーン構造：上が攻撃側、下が防衛側、左A・中央MID・右B。
         // 外周の建物。スポーン地点の中央は空け、左右に建物を寄せる。
         addBuilding(35,-48,18,18,8,plasterMat);
