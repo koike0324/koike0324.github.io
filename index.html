@@ -1534,10 +1534,10 @@
         }
         // 平原・丘・都会の中央に1体ずつ配置。倒されたら同じ中央付近へ復帰
         const DUMMY_AREAS = ['city'];
-        const dummies = DUMMY_AREAS.map(area => {
+        const dummies = DUMMY_AREAS.map((area, index) => {
             const pos = findAreaCenterSpawn(area, 1.2);
             const dummy = createDummy(pos.x, pos.z);
-            dummy.aiSlot = dummies.length;
+            dummy.aiSlot = index;
             configureCpuLoadout(dummy);
             dummy.group.position.y = getGroundHeightAt(pos.x,pos.z);
             dummy.area = area;
