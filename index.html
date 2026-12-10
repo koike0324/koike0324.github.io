@@ -1122,15 +1122,13 @@
         <div id="reload-button" class="btn">RELOAD</div>
 
         <div id="controls-guide">
-            <div>WASD: 移動</div>
-            <div>Mouse: 視点</div>
-            <div>Click: 射撃 / 右クリック長押し: 覗く</div>
-            <div>F: エイムアシスト ON/OFF</div>
-            <div>Space: ジャンプ</div>
-            <div>C: しゃがみ / 移動中にC: スライディング</div>
-            <div>Shift: ダッシュ（前進中）</div>
-            <div>R: リロード</div>
-            <div>E: 武器切り替え</div>
+            <div><b>WASD</b>：移動　<b>マウス</b>：視点</div>
+            <div><b>左クリック</b>：射撃　<b>右クリック長押し</b>：覗く</div>
+            <div><b>Space</b>：ジャンプ　<b>C / Ctrl</b>：しゃがみ</div>
+            <div><b>移動中にC / Ctrl</b>：スライディング</div>
+            <div><b>Shift</b>：前進中ダッシュ　<b>R</b>：リロード</div>
+            <div><b>E</b>：武器切り替え　<b>Q</b>：選択ロールの専用スキル</div>
+            <div><b>F</b>：回復ステーションを使用（近くにいる時）</div>
         </div>
     </div>
 
@@ -2100,7 +2098,7 @@
 
         window.addEventListener('keydown', e => {
             keys[e.key.toLowerCase()] = true;
-            if (e.key.toLowerCase() === 'c' && !e.repeat) {
+            if ((e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) {
                 e.preventDefault();
                 beginCrouchInput();
             }
@@ -2126,7 +2124,7 @@
         });
         window.addEventListener('keyup', e => {
             keys[e.key.toLowerCase()] = false;
-            if (e.key.toLowerCase() === 'c') endCrouchInput();
+            if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') endCrouchInput();
         });
 
         renderer.domElement.addEventListener('click', () => {
@@ -3858,9 +3856,15 @@
         const roleSkillNotice = document.getElementById('role-skill-notice');
         function updateRoleSkillUI() {
             const def = roleDefinitions[selectedRole];
+            const remaining = Math.max(0, roleSkillCooldown);
+            const ready = remaining <= 0;
+            const progress = ready ? 100 : Math.max(0, 100 * (1 - remaining / def.cooldown));
             roleSkillStatus.textContent = '専用スキル：' + def.skill + ' — ' + def.description + '（Qキー／スキルボタン）';
-            roleSkillButton.textContent = roleSkillCooldown > 0 ? def.skill + '（' + Math.ceil(roleSkillCooldown) + '秒）' : 'Q ' + def.skill;
-            roleSkillButton.disabled = roleSkillCooldown > 0;
+            roleSkillButton.textContent = 'Q ' + def.skill + '\n' + (ready ? 'READY' : 'あと' + Math.ceil(remaining) + '秒');
+            roleSkillButton.style.whiteSpace = 'pre-line';
+            roleSkillButton.style.background = 'linear-gradient(to top, rgba(18,135,92,.98) ' + progress + '%, rgba(20,80,125,.98) ' + progress + '%)';
+            roleSkillButton.setAttribute('aria-label', ready ? def.skill + ' 使用可能' : def.skill + ' クールタイム残り' + Math.ceil(remaining) + '秒');
+            roleSkillButton.disabled = !ready;
         }
         roleButtons.forEach(button => button.addEventListener('click', () => {
             if (gameStarted) return;
