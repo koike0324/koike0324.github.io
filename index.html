@@ -1449,18 +1449,8 @@
         addGroundMark(98,-101,23,19,decalMatB);
         addMarketStall(89,-100,1);
         addMarketStall(107,-100,-1);
-        addVisualBox(98,5.35,-101,5.2,0.34,0.55,trimMat);
-        addVisualBox(98,5.95,-101,3.5,0.72,0.22,signMat);
         addStreetLamp(81,-88);
         addStreetLamp(115,-88);
-        // 中央ランドマークに時計盤と縁取りを追加
-        const clockFaceMat=new THREE.MeshStandardMaterial({color:0xe2d2ad,roughness:0.7});
-        const clockFace=new THREE.Mesh(new THREE.CircleGeometry(1.05,24),clockFaceMat);
-        clockFace.position.set(98,7.2,-99.24);
-        clockFace.userData.blocksShots=false;
-        scene.add(clockFace);
-        addVisualBox(98,7.2,-99.08,0.08,1.25,0.08,woodMat);
-        addVisualBox(98.32,7.2,-99.08,0.68,0.08,0.08,woodMat);
 
         // A側：ロビーからサイトへ続く路地、植木鉢、アーチ、サイト床の区画表示。
         addGroundMark(54,-126,24,17,decalMatA);
@@ -1470,18 +1460,12 @@
         addVisualBox(64,0.52,-137,1.45,1.04,1.45,stoneMat);
         addVisualBox(64,1.12,-137,1.18,0.18,1.18,trimMat);
         addStreetLamp(36,-117);
-        // Aサイトの目印になる旗と壁面パネル
-        addVisualBox(38,3.2,-139,0.16,6.4,0.16,metalMat);
-        addVisualBox(39.2,5.45,-139,2.3,1.25,0.12,signMat);
-        addVisualBox(68.9,2.5,-128,0.12,2.2,3.2,woodMat);
 
         // B側：市場風の入口と、サイト内の低い遮蔽物を視覚的に強調。
         addGroundMark(140,-124,24,18,decalMatB);
         addArch(136,-116,'z',5,roofMat);
         addMarketStall(151,-116,1);
         addStreetLamp(163,-117);
-        addVisualBox(157,3.2,-139,0.16,6.4,0.16,metalMat);
-        addVisualBox(155.8,5.45,-139,2.3,1.25,0.12,signMat);
         addVisualBox(128,1.55,-120,2.8,0.24,2.8,trimMat);
 
         // 通路の曲がり角を示す石柱と壁面装飾。移動できる幅は維持する。
