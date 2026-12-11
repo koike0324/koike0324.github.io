@@ -54,6 +54,9 @@ async function receiveSignal(from,data){
  else if(data.candidate){if(pc.remoteDescription)await pc.addIceCandidate(data.candidate);else candidateQueue.set(from,[...(candidateQueue.get(from)||[]),data.candidate]);}
 }
 function roster(players){
+ const playerCount=Object.keys(players||{}).length;
+ const startButton=$("online-start");
+ if(startButton){startButton.disabled=playerCount<2;startButton.textContent=playerCount<2?"2人以上で開始できます":"オンライン戦を開始（"+playerCount+"人）";}
  const ids=Object.keys(players||{}).filter(id=>id!==myId);
  for(const id of ids)if(!peers.has(id))createPeer(id,myId<id);
  for(const id of [...peers.keys()])if(!ids.includes(id)){peers.get(id).close();peers.delete(id);remoteStates.delete(id);pingValues.delete(id);}
@@ -77,6 +80,7 @@ $("online-close")?.addEventListener("click",()=>{panel.style.display="none";});
 $("online-create")?.addEventListener("click",()=>enter("create"));
 $("online-join")?.addEventListener("click",()=>{const c=(codeInput.value||"").trim();if(!/^\d{6}$/.test(c))return status("6桁のルームコードを入力してください。");enter("join",c);});
 $("online-match")?.addEventListener("click",()=>enter("match"));
+$("online-start")?.addEventListener("click",()=>{if(!roomCode)return status("先にルームへ参加してください。");const b=$("online-start");if(b?.disabled)return status("開始するには2人以上必要です。");const gameStart=$("start-button");if(!gameStart)return status("ゲーム開始ボタンが見つかりません。");panel.style.display="none";status("オンライン戦を開始します…");gameStart.click();});
 window.FPSOnlineClient={sendEvent:p=>{const s=JSON.stringify(p);for(const [id,pc] of peers)if((!p.targetId||p.targetId===id)&&pc._fpsChannel?.readyState==="open")try{pc._fpsChannel.send(s);}catch{}},getRoomCode:()=>roomCode};
 // ラグ対策：プレイヤー状態を毎秒20回送信。
 setInterval(()=>{
