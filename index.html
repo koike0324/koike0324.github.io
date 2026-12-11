@@ -1954,6 +1954,7 @@
         let dashCarrySpeed = 0;
         const dashDirection = new THREE.Vector3();
         let trainingMode = false;
+        let onlineBattleActive = false;
         let trainingShots = 0;
         let trainingHits = 0;
         const trainingTargetBases = [];
@@ -2932,7 +2933,7 @@
         }
 
         function updateDummies(delta) {
-            if (trainingMode) return;
+            if (trainingMode || onlineBattleActive) return;
             for (const dummy of dummies) {
                 dummy.skillCooldown = Math.max(0, (dummy.skillCooldown || 0) - delta);
                 dummy.rushTimer = Math.max(0, (dummy.rushTimer || 0) - delta);
@@ -3759,6 +3760,7 @@
             document.getElementById('health-hud').style.display = 'none';
             isPaused = false;
             roundModeActive = false;
+            onlineBattleActive = false;
             roundTransition = false;
             roundHud.style.display = 'none';
             roundBanner.style.display = 'none';
@@ -4044,6 +4046,7 @@
             if (gameStarted) return;
             autoAimEnabled = true;
             trainingMode = selectedGameMode === 'training';
+            onlineBattleActive = selectedGameMode === 'online';
             if (selectedGameMode !== 'online') delete document.body.dataset.onlineTeam;
             document.body.classList.toggle('training-mode', trainingMode);
             trainingShots = 0; trainingHits = 0;
@@ -4060,9 +4063,18 @@
             setAiming(false);
             applyControlMode();
             respawnPlayer(true);
-            dummies.forEach(dummy => { dummy.group.visible = !trainingMode; });
-            if (!trainingMode) startRoundMatch();
-            else { roundModeActive=false; roundHud.style.display='none'; roundBanner.style.display='none'; }
+            // オンライン戦は人間プレイヤー同士で対戦し、CPUは出現・行動させない。
+            dummies.forEach(dummy => { dummy.group.visible = !trainingMode && !onlineBattleActive; });
+            if (!trainingMode && !onlineBattleActive) startRoundMatch();
+            else {
+                roundModeActive=false;
+                roundHud.style.display='none';
+                roundBanner.style.display='none';
+                document.getElementById('alive-hud').style.display='none';
+                buyOverlay.style.display='none';
+                buyPhaseActive=false;
+                if (buyCountdownInterval) { clearInterval(buyCountdownInterval); buyCountdownInterval=null; }
+            }
             document.body.dataset.combatMode = trainingMode ? 'training' : selectedCombatMode;
             trainingTargetBases.length = 0;
             if (trainingMode) {
