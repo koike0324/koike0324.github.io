@@ -55,13 +55,18 @@ async function receiveSignal(from,data){
 }
 function roster(players){
  const playerCount=Object.keys(players||{}).length;
- const startButton=$("online-start");
- if(startButton){startButton.disabled=playerCount<2;startButton.textContent=playerCount<2?"2人以上で開始できます":"オンライン戦を開始（"+playerCount+"人）";}
  const ids=Object.keys(players||{}).filter(id=>id!==myId);
  for(const id of ids)if(!peers.has(id))createPeer(id,myId<id);
  for(const id of [...peers.keys()])if(!ids.includes(id)){peers.get(id).close();peers.delete(id);remoteStates.delete(id);pingValues.delete(id);}
  drawRemote();updatePingHud();
- status("ルーム "+roomCode+"："+Object.keys(players||{}).length+" / 8 人。ゲームを開始すると位置・向きを同期します。");
+ status("ルーム "+roomCode+"："+playerCount+" / 8 人。ゲームを開始すると位置・向きを同期します。");
+ // Update the lobby control after the roster/status has been rendered.
+ const startButton=$("online-start");
+ if(startButton){
+   startButton.disabled=playerCount<2;
+   startButton.textContent=playerCount<2?"2人以上で開始できます":"オンライン戦を開始（"+playerCount+"人）";
+   startButton.style.display="block";
+ }
 }
 async function onMessage(event){
  let m;try{m=JSON.parse(event.data);}catch{return;}
