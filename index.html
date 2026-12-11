@@ -104,6 +104,8 @@
         .online-action.secondary { background:#34495a; }
         #online-status { min-height:34px; color:#9de2ff !important; overflow-wrap:anywhere; }
         #online-room-code { font-size:26px !important; font-weight:800; letter-spacing:5px; color:#fff !important; text-align:center; }
+        #online-start { margin-top:12px; background:#15965e; font-size:16px; min-height:48px; }
+        #online-start:disabled { background:#34495a; opacity:.75; cursor:not-allowed; }
 
         @media (max-width: 520px) {
             #start-panel { padding: 25px 18px; }
@@ -1058,6 +1060,7 @@
                 <button id="online-match" class="online-action secondary" type="button">自動マッチング</button>
                 <p id="online-room-code" aria-live="polite"></p>
                 <p id="online-status" aria-live="polite">P2P接続サーバーの設定を確認しています…</p>
+                <button id="online-start" class="online-action online-start-button" type="button" disabled>2人以上で開始できます</button>
                 <button id="online-close" class="online-action secondary" type="button">閉じる</button>
             </section>
             <p id="start-hint">PC：WASDで移動・マウスで視点操作<br>スマホ：画面のコントローラーで操作</p>
