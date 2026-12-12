@@ -2599,7 +2599,39 @@
             document.getElementById('weapon-display').innerText = WEAPON_NAMES[currentWeapon].toUpperCase();
             document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
             createGunModel(currentWeapon); setAiming(false);
+            syncCpuWeaponsToPlayer();
             return true;
+        }
+        function syncCpuWeaponsToPlayer() {
+            if (!Array.isArray(dummies) || !weapons[currentWeapon]) return;
+            const weaponId = currentWeapon;
+            dummies.forEach(dummy => {
+                if (!dummy || !dummy.gunBody || !dummy.gunBarrel) return;
+                dummy.cpuWeapon = weaponId;
+                dummy.gunBody.visible = true;
+                dummy.gunBarrel.visible = true;
+                dummy.gunGrip.visible = true;
+                dummy.gunStock.visible = weaponId === 'rifle' || weaponId === 'sniper';
+                dummy.gunScope.visible = weaponId === 'sniper';
+                dummy.gunPump.visible = weaponId === 'shotgun';
+                if (weaponId === 'pistol') {
+                    dummy.gunBody.scale.set(0.82, 0.82, 0.68);
+                    dummy.gunBarrel.scale.set(0.8, 0.8, 0.72);
+                    dummy.gunBarrel.position.z = 0.68;
+                } else if (weaponId === 'rifle') {
+                    dummy.gunBody.scale.set(1, 1, 1.35);
+                    dummy.gunBarrel.scale.set(1, 1, 1.45);
+                    dummy.gunBarrel.position.z = 0.91;
+                } else if (weaponId === 'sniper') {
+                    dummy.gunBody.scale.set(1.05, 0.9, 1.8);
+                    dummy.gunBarrel.scale.set(1, 1, 2.15);
+                    dummy.gunBarrel.position.z = 1.08;
+                } else {
+                    dummy.gunBody.scale.set(1.18, 1.15, 1.2);
+                    dummy.gunBarrel.scale.set(1.35, 1.35, 0.8);
+                    dummy.gunBarrel.position.z = 0.72;
+                }
+            });
         }
         function swapWeapon() {
             const weaponList = [...ownedWeapons];
@@ -4095,6 +4127,7 @@
             respawnPlayer(true);
             // オンライン戦は人間プレイヤー同士で対戦し、CPUは出現・行動させない。
             dummies.forEach(dummy => { dummy.group.visible = !trainingMode && !onlineBattleActive; });
+            if (!trainingMode && !onlineBattleActive) syncCpuWeaponsToPlayer();
             if (!trainingMode && !onlineBattleActive) startRoundMatch();
             else {
                 roundModeActive=false;
