@@ -1600,22 +1600,31 @@
             };
         }
 
-        // 攻め方に合わせてCPUの武器と射撃性能を個別設定する
+        // CPUの射撃性能はプレイヤー用 weapons の共通データを参照する。
+        // 役割ごとの武器選択と命中判定半径だけを個別に残す。
         const CPU_LOADOUTS = {
-            assault:    { weapon:'rifle',   damage:9,  interval:0.82, range:34, spread:0.34, hitRadius:0.48 },
-            flanker:    { weapon:'pistol',  damage:11, interval:0.72, range:22, spread:0.27, hitRadius:0.50 },
-            marksman:   { weapon:'sniper',  damage:20, interval:1.75, range:58, spread:0.12, hitRadius:0.46 },
-            breacher:   { weapon:'shotgun', damage:17, interval:1.12, range:12, spread:0.62, hitRadius:0.58 },
-            support:    { weapon:'rifle',   damage:8,  interval:1.02, range:30, spread:0.24, hitRadius:0.48 },
-            skirmisher: { weapon:'shotgun', damage:13, interval:1.28, range:10, spread:0.52, hitRadius:0.56 }
+            assault:    { weapon:'rifle',   hitRadius:0.48 },
+            flanker:    { weapon:'pistol',  hitRadius:0.50 },
+            marksman:   { weapon:'sniper',  hitRadius:0.46 },
+            breacher:   { weapon:'shotgun', hitRadius:0.58 },
+            support:    { weapon:'rifle',   hitRadius:0.48 },
+            skirmisher: { weapon:'shotgun', hitRadius:0.56 }
         };
         function configureCpuLoadout(dummy) {
             const patterns = ['assault','flanker','marksman','breacher','support','skirmisher'];
             const pattern = patterns[Math.abs(dummy.aiSlot || 0) % patterns.length];
             const loadout = CPU_LOADOUTS[pattern];
+            const weaponStats = weapons[loadout.weapon] || weapons.rifle;
             dummy.attackPattern = pattern;
             dummy.cpuWeapon = loadout.weapon;
-            dummy.cpuWeaponStats = loadout;
+            dummy.cpuWeaponStats = {
+                weapon: loadout.weapon,
+                damage: weaponStats.damage,
+                interval: weaponStats.fireRate,
+                range: weaponStats.range,
+                spreadAngle: weaponStats.spreadAngle,
+                hitRadius: loadout.hitRadius
+            };
             // いったん全パーツを隠し、武器に必要な形だけ表示
             dummy.gunBody.visible = true;
             dummy.gunBarrel.visible = true;
@@ -3071,8 +3080,9 @@
                             const toTarget = targetCenter.clone().sub(muzzle);
                             const horizontalLength = Math.hypot(toTarget.x, toTarget.z) || 1;
                             const right = new THREE.Vector3(toTarget.z / horizontalLength, 0, -toTarget.x / horizontalLength);
-                            const spreadX = (Math.random() - 0.5) * cpuStats.spread;
-                            const spreadY = (Math.random() - 0.5) * cpuStats.spread * 0.65;
+                            const spreadDistance = Math.tan(cpuStats.spreadAngle || 0.018) * distanceToPlayer;
+                            const spreadX = (Math.random() - 0.5) * spreadDistance;
+                            const spreadY = (Math.random() - 0.5) * spreadDistance * 0.65;
                             const aimPoint = targetCenter.clone().addScaledVector(right, spreadX);
                             aimPoint.y += spreadY;
                             // 狙点までの弾道にも遮蔽物判定を行い、壁に当たる弾は表示・命中させない。
