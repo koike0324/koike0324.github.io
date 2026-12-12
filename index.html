@@ -1123,7 +1123,7 @@
         <div id="joystick-container"><div id="joystick-knob"></div></div>
         <div id="fire-button" class="btn">FIRE</div>
         <div id="jump-button" class="btn">JUMP</div>
-        <div id="crouch-button" class="btn">CROUCH</div>
+        <div id="crouch-button" class="btn">CROUCH<br>HOLD</div>
         <div id="sprint-button" class="btn">SPRINT</div>
         <div id="weapon-swap-button" class="btn">SWAP<br>GUN</div>
         <div id="reload-button" class="btn">RELOAD</div>
@@ -1131,8 +1131,8 @@
         <div id="controls-guide">
             <div><b>WASD</b>：移動　<b>マウス</b>：視点</div>
             <div><b>左クリック</b>：射撃　<b>右クリック長押し</b>：覗く</div>
-            <div><b>Space</b>：ジャンプ　<b>C / Ctrl</b>：しゃがみ</div>
-            <div><b>移動中にC / Ctrl</b>：スライディング</div>
+            <div><b>Space</b>：ジャンプ　<b>C / Ctrl 長押し</b>：移動中にスライディング</div>
+            <div><b>C / Ctrlを短く押す</b>：しゃがみ</div>
             <div><b>Shift</b>：前進中ダッシュ　<b>R</b>：リロード</div>
             <div><b>E</b>：武器切り替え　<b>Q</b>：選択ロールの専用スキル</div>
             <div><b>F</b>：回復ステーションを使用（近くにいる時）</div>
@@ -1936,6 +1936,9 @@
         const CROUCH_EYE_HEIGHT = 1.05;
         let playerEyeHeight = STANDING_EYE_HEIGHT;
         let crouchInputHeld = false;
+        let crouchHoldTime = 0;
+        let slideTriggeredForHold = false;
+        const slideHoldThreshold = 0.24;
         let sprintInputHeld = false;
         let slideTimer = 0;
         const slideDuration = 0.72;
@@ -2041,6 +2044,8 @@
             moveF = 0;
             moveR = 0;
             crouchInputHeld = false;
+            crouchHoldTime = 0;
+            slideTriggeredForHold = false;
             sprintInputHeld = false;
             slideTimer = 0;
             dashTimeRemaining = 0;
@@ -2055,22 +2060,28 @@
             if (document.hidden) clearInputState();
         });
         function beginCrouchInput() {
+            if (crouchInputHeld) return;
             crouchInputHeld = true;
-            if (!gameStarted || isPaused || !isGrounded || slideTimer > 0) return;
-            let inputForward = moveF, inputRight = moveR;
-            if (selectedControlMode === 'pc') {
-                inputForward = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0);
-                inputRight = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
-            }
-            if (Math.hypot(inputForward, inputRight) < 0.2) return;
+            crouchHoldTime = 0;
+            slideTriggeredForHold = false;
+        }
+        function triggerSlide(inputForward, inputRight) {
+            if (!gameStarted || isPaused || !isGrounded || slideTimer > 0 ||
+                Math.hypot(inputForward, inputRight) < 0.2) return false;
             const forwardX = -Math.sin(yaw), forwardZ = -Math.cos(yaw);
             const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
             slideDirection.set(forwardX * inputForward + rightX * inputRight, 0,
                 forwardZ * inputForward + rightZ * inputRight);
             slideDirection.normalize();
             slideTimer = slideDuration;
+            slideTriggeredForHold = true;
+            return true;
         }
-        function endCrouchInput() { crouchInputHeld = false; }
+        function endCrouchInput() {
+            crouchInputHeld = false;
+            crouchHoldTime = 0;
+            slideTriggeredForHold = false;
+        }
 
         window.addEventListener('keydown', e => {
             keys[e.key.toLowerCase()] = true;
@@ -4210,6 +4221,18 @@
                 0,
                 fwZ * moveF + rtZ * moveR
             );
+            // しゃがみ入力を一定時間長押しし、移動中ならスライディングを開始する
+            if (crouchInputHeld && !slideTriggeredForHold && gameStarted && !isPaused && isGrounded) {
+                let slideForward = moveF, slideRight = moveR;
+                if (selectedControlMode === 'pc') {
+                    slideForward = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0);
+                    slideRight = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
+                }
+                if (Math.hypot(slideForward, slideRight) >= 0.2) {
+                    crouchHoldTime += delta;
+                    if (crouchHoldTime >= slideHoldThreshold) triggerSlide(slideForward, slideRight);
+                }
+            }
             // 斜め移動でも前後左右と同じ速度にする
             if (moveVec.lengthSq() > 1) moveVec.normalize();
             const crouchingNow = crouchInputHeld || slideTimer > 0;
