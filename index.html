@@ -251,7 +251,7 @@
         #buy-panel h2 { margin:0 0 8px; font-size:24px; }
         #buy-round-info,#buy-status,#buy-countdown { color:#b9d6e8; font-size:13px; }
         #buy-credits { margin:14px 0; color:#ffe08a; font-size:22px; font-weight:900; }
-        #buy-weapon-list { display:grid; grid-template-columns:1fr; gap:9px; }
+        #buy-weapon-list,#buy-skill-list { display:grid; grid-template-columns:1fr; gap:9px; }
         .buy-weapon { display:flex; justify-content:space-between; gap:12px; padding:13px 15px; border:1px solid #55758b; border-radius:9px; background:#17334a; color:#fff; font-size:15px; font-weight:800; cursor:pointer; }
         .buy-weapon:disabled { opacity:.45; cursor:not-allowed; }
         #buy-start-button { width:100%; margin-top:10px; padding:14px; border:0; border-radius:9px; background:#168b56; color:#fff; font-size:17px; font-weight:900; cursor:pointer; }
@@ -1076,6 +1076,10 @@
                 <button class="buy-weapon" data-buy-weapon="rifle" type="button">ライフル <span>2900</span></button>
                 <button class="buy-weapon" data-buy-weapon="shotgun" type="button">ショットガン <span>1800</span></button>
                 <button class="buy-weapon" data-buy-weapon="sniper" type="button">スナイパー <span>4200</span></button>
+            </div>
+            <h3 id="buy-skill-heading" style="margin:16px 0 8px;color:#b9e8ff;">スキル購入</h3>
+            <div id="buy-skill-list">
+                <button class="buy-weapon" id="buy-role-skill" type="button">専用スキルを購入 <span>1500 credits</span></button>
             </div>
             <p id="buy-status" aria-live="polite">ピストルは初期装備です</p>
             <p id="buy-countdown">購入時間：20秒</p>
@@ -1950,6 +1954,7 @@
         let selectedGameMode = 'standard';
         let selectedRole = 'duelist';
         let roleSkillCooldown = 0;
+        let roleSkillPurchased = false;
         let roleSkillBoost = 0;
         // デュエリストの前方ジャンプダッシュ用状態
         let dashTimeRemaining = 0;
@@ -3505,6 +3510,11 @@
                 button.disabled = owned || !affordable;
                 button.innerHTML = WEAPON_NAMES[id] + ' <span>' + (owned ? '所持済み' : WEAPON_PRICES[id].toLocaleString('ja-JP') + ' credits') + '</span>';
             });
+            const skillButton = document.getElementById('buy-role-skill');
+            const skillDef = roleDefinitions[selectedRole];
+            skillButton.disabled = roleSkillPurchased || credits < 1500;
+            skillButton.innerHTML = skillDef.skill + ' <span>' + (roleSkillPurchased ? '購入済み' : '1500 credits') + '</span>';
+            document.getElementById('buy-skill-heading').textContent = 'スキル購入：' + skillDef.name;
         }
         function purchaseWeapon(id) {
             if (!buyPhaseActive || ownedWeapons.has(id)) return;
@@ -3529,6 +3539,7 @@
             if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
             document.getElementById('buy-round-info').textContent = 'ROUND ' + roundNumber + '：武器を購入して準備しよう';
             document.getElementById('buy-status').textContent = 'ピストルは初期装備です';
+            updateRoleSkillUI();
             document.getElementById('buy-countdown').textContent = '購入時間：20秒';
             buyOverlay.style.display = 'flex';
             pauseOpenButton.style.display = 'none'; roleSkillButton.style.display = 'none';
@@ -3541,7 +3552,20 @@
                 if (buyCountdown <= 0) finishBuyPhase();
             }, 1000);
         }
-        document.querySelectorAll('.buy-weapon').forEach(button => button.addEventListener('click', () => purchaseWeapon(button.dataset.buyWeapon)));
+        document.querySelectorAll('.buy-weapon[data-buy-weapon]').forEach(button => button.addEventListener('click', () => purchaseWeapon(button.dataset.buyWeapon)));
+        document.getElementById('buy-role-skill').addEventListener('click', () => {
+            if (!buyPhaseActive || roleSkillPurchased) return;
+            if (credits < 1500) {
+                document.getElementById('buy-status').textContent = 'スキル購入には1500 credits必要です';
+                return;
+            }
+            credits -= 1500;
+            roleSkillPurchased = true;
+            roleSkillCooldown = 0;
+            updateRoleSkillUI();
+            document.getElementById('buy-status').textContent = roleDefinitions[selectedRole].skill + 'を購入しました！';
+            updateBuyShopUI();
+        });
         document.getElementById('buy-start-button').addEventListener('click', () => finishBuyPhase(true));
 
         function oppositeTeam(team) { return team === 'attackers' ? 'defenders' : 'attackers'; }
@@ -3664,7 +3688,7 @@
             ammo=ammoByWeapon[currentWeapon]??weapons[currentWeapon].maxAmmo;
             isReloading=false; isFiring=false; reloadUI.style.display='none';
             document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
-            roleSkillCooldown=0; updateRoleSkillUI(); updatePlayerHealthUI();
+            roleSkillCooldown=0; roleSkillPurchased=false; updateRoleSkillUI(); updatePlayerHealthUI();
             assignRoundTeams();
             roundTransition=false; updateRoundHud();
         }
@@ -3818,12 +3842,12 @@
             const remaining = Math.max(0, roleSkillCooldown);
             const ready = remaining <= 0;
             const progress = ready ? 100 : Math.max(0, 100 * (1 - remaining / def.cooldown));
-            roleSkillStatus.textContent = '専用スキル：' + def.skill + ' — ' + def.description + '（Qキー／スキルボタン）';
-            roleSkillButton.textContent = 'Q ' + def.skill + '\n' + (ready ? 'READY' : 'あと' + Math.ceil(remaining) + '秒');
+            roleSkillStatus.textContent = '専用スキル：' + def.skill + ' — ' + def.description + (roleSkillPurchased ? '（購入済み）' : '（購入フェーズで1500 credits）');
+            roleSkillButton.textContent = 'Q ' + def.skill + '\n' + (!roleSkillPurchased ? '未購入' : (ready ? 'READY' : 'あと' + Math.ceil(remaining) + '秒'));
             roleSkillButton.style.whiteSpace = 'pre-line';
             roleSkillButton.style.background = 'linear-gradient(to top, rgba(18,135,92,.98) ' + progress + '%, rgba(20,80,125,.98) ' + progress + '%)';
             roleSkillButton.setAttribute('aria-label', ready ? def.skill + ' 使用可能' : def.skill + ' クールタイム残り' + Math.ceil(remaining) + '秒');
-            roleSkillButton.disabled = !ready;
+            roleSkillButton.disabled = !roleSkillPurchased || !ready;
         }
         roleButtons.forEach(button => button.addEventListener('click', () => {
             if (gameStarted) return;
@@ -3842,7 +3866,9 @@
             roleSkillNotice._hideTimer = setTimeout(() => { roleSkillNotice.style.display = 'none'; }, 2200);
         }
         function activateRoleSkill() {
-            if (!gameStarted || isPaused || roundTransition || buyPhaseActive || playerDeathPending || roleSkillCooldown > 0) return;
+            if (!gameStarted || isPaused || roundTransition || buyPhaseActive || playerDeathPending) return;
+            if (!roleSkillPurchased) { showRoleSkillNotice('購入フェーズでスキルを購入してね'); return; }
+            if (roleSkillCooldown > 0) return;
             const def = roleDefinitions[selectedRole];
             if (selectedRole === 'duelist') {
                 // 瞬間移動ではなく、前方へ弧を描いて飛び込む短いジャンプダッシュ
