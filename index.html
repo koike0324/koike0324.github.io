@@ -1596,6 +1596,8 @@
                 targetMemoryTimer: 0,
                 strafeDirection: Math.random() < 0.5 ? -1 : 1,
                 tacticalTimer: Math.random() * 1.5,
+                searchElapsed: 0,
+                searchTarget: null,
                 coverPosition: null
             };
         }
@@ -3009,6 +3011,8 @@
                         targetIsPlayer = visible[0].isPlayer;
                         dummy.lastKnownTarget = { x: visible[0].x, z: visible[0].z };
                         dummy.targetMemoryTimer = 2.8;
+                        dummy.searchElapsed = 0;
+                        dummy.searchTarget = null;
                     } else if (dummy.lastKnownTarget && dummy.targetMemoryTimer > 0) {
                         dummy.targetMemoryTimer = Math.max(0, dummy.targetMemoryTimer - delta);
                     } else {
@@ -3021,6 +3025,8 @@
                     if (playerVisible) {
                         dummy.lastKnownTarget = { x: playerPos.x, z: playerPos.z };
                         dummy.targetMemoryTimer = 2.8;
+                        dummy.searchElapsed = 0;
+                        dummy.searchTarget = null;
                     } else if (dummy.lastKnownTarget && dummy.targetMemoryTimer > 0) {
                         dummy.targetMemoryTimer = Math.max(0, dummy.targetMemoryTimer - delta);
                     } else {
@@ -3093,24 +3099,32 @@
                             const toTarget = targetCenter.clone().sub(muzzle);
                             const horizontalLength = Math.hypot(toTarget.x, toTarget.z) || 1;
                             const right = new THREE.Vector3(toTarget.z / horizontalLength, 0, -toTarget.x / horizontalLength);
-                            const spreadDistance = Math.tan(cpuStats.spreadAngle || 0.018) * distanceToPlayer;
-                            const spreadX = (Math.random() - 0.5) * spreadDistance;
-                            const spreadY = (Math.random() - 0.5) * spreadDistance * 0.65;
-                            const aimPoint = targetCenter.clone().addScaledVector(right, spreadX);
-                            aimPoint.y += spreadY;
-                            // 狙点までの弾道にも遮蔽物判定を行い、壁に当たる弾は表示・命中させない。
-                            const hasSight = hasCpuShotPathClear(muzzle, aimPoint);
-                            if (hasSight) createCpuBulletTrail(muzzle, aimPoint);
-                            const missDistance = aimPoint.distanceTo(targetCenter);
-                            const closeRangeBonus = dummy.cpuWeapon === 'shotgun' && distanceToPlayer < 6 ? 0.12 : 0;
-                            const shotHits = hasSight && missDistance <= cpuStats.hitRadius + closeRangeBonus;
-                            if (shotHits) {
+                            const isCpuShotgun = dummy.cpuWeapon === 'shotgun';
+                            const pelletCount = isCpuShotgun ? 7 : 1;
+                            const totalDamage = cpuStats.damage;
+                            let landedPellets = 0;
+                            const spreadScale = isCpuShotgun ? 3.8 : 3.0;
+                            const spreadDistance = Math.tan((cpuStats.spreadAngle || 0.018) * spreadScale) * distanceToPlayer;
+                            const up = new THREE.Vector3(0, 1, 0);
+                            for (let pellet = 0; pellet < pelletCount; pellet++) {
+                                const spreadX = (Math.random() - 0.5) * spreadDistance * 2;
+                                const spreadY = (Math.random() - 0.5) * spreadDistance * 1.35;
+                                const aimPoint = targetCenter.clone().addScaledVector(right, spreadX);
+                                aimPoint.addScaledVector(up, spreadY);
+                                const hasSight = hasCpuShotPathClear(muzzle, aimPoint);
+                                if (hasSight) createCpuBulletTrail(muzzle, aimPoint);
+                                const missDistance = aimPoint.distanceTo(targetCenter);
+                                const randomMiss = Math.random() < (isCpuShotgun ? 0.18 : 0.24);
+                                if (hasSight && !randomMiss && missDistance <= cpuStats.hitRadius) landedPellets++;
+                            }
+                            if (landedPellets > 0) {
+                                const dealtDamage = Math.max(1, Math.round(totalDamage * landedPellets / pelletCount));
                                 if (targetIsPlayer) {
-                                    playerHP = Math.max(0, playerHP - cpuStats.damage);
+                                    playerHP = Math.max(0, playerHP - dealtDamage);
                                     updatePlayerHealthUI();
                                     if (playerHP <= 0 && !playerDeathPending) handlePlayerRoundDeath();
                                 } else if (targetDummy && targetDummy.isAlive) {
-                                    targetDummy.health = Math.max(0, targetDummy.health - cpuStats.damage);
+                                    targetDummy.health = Math.max(0, targetDummy.health - dealtDamage);
                                     targetDummy.hitFlashTimer = targetDummy.hitFlashDuration;
                                     if (targetDummy.health <= 0) {
                                         targetDummy.isAlive = false;
@@ -3237,6 +3251,25 @@
                     moveSpeed = distanceToPlayer > 3 ? 0.12 : 0;
                     dummy.coverPosition = null;
                 } else if (roundModeActive) {
+                    // 敵を見失ったCPUは8秒後に探索モードへ移り、マップ内の別地点を巡回する。
+                    dummy.coverPosition = null;
+                    dummy.searchElapsed = (dummy.searchElapsed || 0) + delta;
+                    if (dummy.searchElapsed >= 8) {
+                        const roamBounds = DUMMY_BOUNDS;
+                        if (!dummy.searchTarget || Math.hypot(dummy.searchTarget.x-dummy.group.position.x,dummy.searchTarget.z-dummy.group.position.z) < 2.5) {
+                            dummy.searchTarget = {
+                                x: roamBounds.minX + 3 + Math.random() * Math.max(1, roamBounds.maxX-roamBounds.minX-6),
+                                z: roamBounds.minZ + 3 + Math.random() * Math.max(1, roamBounds.maxZ-roamBounds.minZ-6)
+                            };
+                        }
+                        const roamWaypoint = getCpuNavigationWaypoint(dummy, dummy.searchTarget.x, dummy.searchTarget.z, roamBounds, delta);
+                        const roamDx = roamWaypoint.x - dummy.group.position.x;
+                        const roamDz = roamWaypoint.z - dummy.group.position.z;
+                        moveDir = Math.atan2(roamDz, roamDx);
+                        moveSpeed = 0.105;
+                        dummy.group.rotation.y = Math.atan2(roamDx, roamDz);
+                        if (Math.hypot(roamDx,roamDz) < 2.5) dummy.searchTarget = null;
+                    } else {
                     // 敵を見失っているCPUは、敵の現在地へ一直線に向かわず担当エリアを確保する。
                     // 3本の戦術レーン：Aメイン、MID、Bメイン。攻守で到着地点を変える。
                     dummy.coverPosition = null;
@@ -3277,6 +3310,7 @@
                         moveDir = dummy.moveDir;
                         moveSpeed = 0.035;
                         dummy.group.rotation.y = moveDir;
+                    }
                     }
                 } else {
                     dummy.coverPosition = null;
@@ -3517,6 +3551,8 @@
         let overtimeWinStreak = 0;
         let roundTransition = false;
         let matchOver = false;
+        let roundTimeRemaining = 120;
+        let roundTimerHudAccumulator = 0;
         const roundHud = document.getElementById('round-hud');
         const roundBanner = document.getElementById('round-banner');
         const pauseOverlay = document.getElementById('pause-overlay');
@@ -3554,6 +3590,9 @@
             if (buyCountdownInterval) clearInterval(buyCountdownInterval);
             buyCountdownInterval = null;
             pauseOpenButton.style.display = 'block'; roleSkillButton.style.display = 'block';
+            roundTimeRemaining = 120;
+            roundTimerHudAccumulator = 0;
+            updateRoundHud();
             if (userInitiated && selectedControlMode === 'pc' && document.body.requestPointerLock) document.body.requestPointerLock();
         }
         function openBuyPhase() {
@@ -3597,7 +3636,8 @@
             roundHud.textContent = 'ROUND ' + roundNumber +
                 '　攻撃 ' + attackScore + ' - ' + defenseScore + ' 防衛' +
                 '　｜　あなた ' + playerMatchScore + ' - ' + opponentMatchScore + ' CPU' +
-                '　｜　' + sideName;
+                '　｜　' + sideName +
+                '　｜　残り ' + Math.max(0, Math.ceil(roundTimeRemaining)) + '秒';
         }
         function updateAliveHud() {
             const hud = document.getElementById('alive-hud');
@@ -3712,6 +3752,8 @@
             isReloading=false; isFiring=false; reloadUI.style.display='none';
             document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
             roleSkillCooldown=0; roleSkillPurchased=false; updateRoleSkillUI(); updatePlayerHealthUI();
+            roundTimeRemaining=120; roundTimerHudAccumulator=0;
+            for (const cpu of dummies) { cpu.searchElapsed=0; cpu.searchTarget=null; cpu.lastKnownTarget=null; cpu.targetMemoryTimer=0; }
             assignRoundTeams();
             roundTransition=false; updateRoundHud();
         }
@@ -3747,13 +3789,20 @@
             updatePlayerHealthUI(); clearInputState();
             document.getElementById('you-died-overlay').style.display='flex';
         }
-        function checkRoundEnd() {
+        function checkRoundEnd(timeExpired = false) {
             if(!roundModeActive||roundTransition||matchOver) return;
             updateAliveHud();
             const friendlyAlive=(playerRoundAlive?1:0)+dummies.filter(d=>d.isAlive&&d.team===playerTeam).length;
             const enemyAlive=dummies.filter(d=>d.isAlive&&d.team!==playerTeam).length;
-            if(friendlyAlive>0&&enemyAlive>0) return;
-            const winner=friendlyAlive>0?playerTeam:oppositeTeam(playerTeam);
+            if(!timeExpired && friendlyAlive>0&&enemyAlive>0) return;
+            let winner;
+            if (timeExpired && friendlyAlive === enemyAlive) {
+                const friendlyHp = (playerRoundAlive ? playerHP : 0) + dummies.filter(d=>d.isAlive&&d.team===playerTeam).reduce((sum,d)=>sum+d.health,0);
+                const enemyHp = dummies.filter(d=>d.isAlive&&d.team!==playerTeam).reduce((sum,d)=>sum+d.health,0);
+                winner = friendlyHp === enemyHp ? 'defenders' : (friendlyHp > enemyHp ? playerTeam : oppositeTeam(playerTeam));
+            } else {
+                winner = friendlyAlive > enemyAlive ? playerTeam : oppositeTeam(playerTeam);
+            }
             const roundWon = winner === playerTeam;
             credits += roundWon ? 3000 : 1900;
             if(winner==='attackers') attackScore++; else defenseScore++;
@@ -3909,7 +3958,7 @@
                 isGrounded = false;
                 showRoleSkillNotice('ラッシュ！');
             } else if (selectedRole === 'initiator') {
-                const nearby = dummies.filter(d => d.isAlive && Math.hypot(d.group.position.x-playerPos.x,d.group.position.z-playerPos.z) <= 45);
+                const nearby = dummies.filter(d => d.isAlive && (!roundModeActive || d.team !== playerTeam) && Math.hypot(d.group.position.x-playerPos.x,d.group.position.z-playerPos.z) <= 45);
                 nearby.forEach(d => {
                     // 壁の向こうからでも位置が分かる索敵マーカーを4秒間表示
                     const markerGroup = new THREE.Group();
@@ -4171,6 +4220,15 @@
             // タブ復帰時の巨大なdeltaで移動や物理が暴れないよう、フレーム時間を制限
             const delta = Math.min(clock.getDelta(), 0.05);
             const frameScale = delta * 60;
+            if (roundModeActive && !buyPhaseActive && !roundTransition && !matchOver) {
+                roundTimeRemaining = Math.max(0, roundTimeRemaining - delta);
+                roundTimerHudAccumulator += delta;
+                if (roundTimerHudAccumulator >= 1) {
+                    roundTimerHudAccumulator = 0;
+                    updateRoundHud();
+                }
+                if (roundTimeRemaining <= 0) checkRoundEnd(true);
+            }
             // 通信で届く位置情報の間を毎フレーム補間し、相手のワープを抑える
             const remoteLerp = 1 - Math.exp(-12 * delta);
             for (const avatar of remoteAvatars.values()) {
