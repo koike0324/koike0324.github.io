@@ -3503,7 +3503,7 @@
         let buyCountdownInterval = null;
         function updateBuyShopUI() {
             document.getElementById('buy-credits').textContent = '所持金：' + credits.toLocaleString('ja-JP');
-            document.querySelectorAll('.buy-weapon').forEach(button => {
+            document.querySelectorAll('.buy-weapon[data-buy-weapon]').forEach(button => {
                 const id = button.dataset.buyWeapon;
                 const owned = ownedWeapons.has(id);
                 const affordable = credits >= WEAPON_PRICES[id];
