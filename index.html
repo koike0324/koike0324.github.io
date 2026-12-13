@@ -2023,21 +2023,25 @@
         const damageIndicatorsContainer = document.getElementById('damage-indicators');
         let damageDirectionTimer = null;
         function showDamageDirection(sourcePosition) {
-            if (!sourcePosition || !damageIndicatorsContainer) return;
+            if (!sourcePosition || !Number.isFinite(sourcePosition.x) || !Number.isFinite(sourcePosition.z)) return;
+            // WebGLキャンバスや他のHUDより前面に固定表示する
             let marker = document.getElementById('damage-direction-arrow');
             if (!marker) {
                 marker = document.createElement('div');
                 marker.id = 'damage-direction-arrow';
                 marker.textContent = '▲';
-                marker.style.cssText = 'position:absolute;left:50%;top:15%;font-size:46px;font-weight:900;color:#ff3030;text-shadow:0 0 5px #000,0 0 12px #ff0000;transform-origin:50% 50%;pointer-events:none;z-index:30;opacity:0;transition:opacity .12s;';
-                damageIndicatorsContainer.appendChild(marker);
+                marker.setAttribute('aria-hidden', 'true');
+                marker.style.cssText = 'position:fixed;left:50%;top:13%;font-size:clamp(38px,7vw,58px);line-height:1;color:#ff3030;-webkit-text-stroke:1px #fff;text-shadow:0 0 5px #000,0 0 14px #f00;transform-origin:50% 50%;pointer-events:none;z-index:2147483000;opacity:0;transition:opacity .12s;';
+                document.body.appendChild(marker);
             }
-            const worldAngle = Math.atan2(sourcePosition.x - playerPos.x, sourcePosition.z - playerPos.z);
+            const dx = sourcePosition.x - playerPos.x;
+            const dz = sourcePosition.z - playerPos.z;
+            const worldAngle = Math.atan2(dx, dz);
             const relativeAngle = worldAngle - yaw;
             marker.style.transform = 'translate(-50%,-50%) rotate(' + relativeAngle + 'rad)';
             marker.style.opacity = '1';
             if (damageDirectionTimer) clearTimeout(damageDirectionTimer);
-            damageDirectionTimer = setTimeout(() => { marker.style.opacity = '0'; }, 950);
+            damageDirectionTimer = setTimeout(() => { marker.style.opacity = '0'; }, 1200);
         }
 
         const minimapCanvas = document.getElementById('minimap');
@@ -2671,9 +2675,13 @@
                 if (hit.object === dummy.head && !isHeadshotWeapon) actualDamage = Math.min(100, Math.round(actualDamage * 1.5));
                 dummy.health -= actualDamage;
                 dummy.hitFlashTimer = dummy.hitFlashDuration;
-                dummy.reactionTimer = 2.1;
+                dummy.reactionTimer = 3.2;
                 dummy.reactionSource = { x: playerPos.x, z: playerPos.z };
-                if (Math.random() < 0.35) dummy.strafeDirection *= -1;
+                // 撃たれた相手の位置を一時記憶し、遮蔽物から出たら反撃できるようにする
+                dummy.lastKnownTarget = { x: playerPos.x, z: playerPos.z };
+                dummy.targetMemoryTimer = 3.2;
+                dummy.searchElapsed = 0;
+                if (Math.random() < 0.65) dummy.strafeDirection *= -1;
                 damagedDummies.set(dummy, (damagedDummies.get(dummy) || 0) + actualDamage);
             }
 
@@ -3242,10 +3250,14 @@
                 // 被弾中・瀕死なら遮蔽物へ下がり、回復や再攻撃の時間を作る
                 dummy.reactionTimer = Math.max(0, (dummy.reactionTimer || 0) - delta);
                 const wasRecentlyHit = dummy.reactionTimer > 0;
-                const shouldTakeCover = hasTarget && distanceToPlayer < 38 &&
-                    (dummy.health <= 42 || dummy.hitFlashTimer > 0.04 || wasRecentlyHit);
+                const reactionTarget = dummy.reactionSource || dummy.lastKnownTarget || {x:targetX,z:targetZ};
+                const reactionDistance = Math.hypot(reactionTarget.x-dummy.group.position.x,reactionTarget.z-dummy.group.position.z);
+                const coverTargetX = wasRecentlyHit ? reactionTarget.x : targetX;
+                const coverTargetZ = wasRecentlyHit ? reactionTarget.z : targetZ;
+                const shouldTakeCover = reactionDistance < 48 &&
+                    (wasRecentlyHit || (hasTarget && distanceToPlayer < 38 && (dummy.health <= 42 || dummy.hitFlashTimer > 0.04)));
                 if (shouldTakeCover && (!dummy.coverPosition || dummy.tacticalTimer <= 0)) {
-                    dummy.coverPosition = findCpuCoverPosition(dummy, targetX, targetZ);
+                    dummy.coverPosition = findCpuCoverPosition(dummy, coverTargetX, coverTargetZ);
                     dummy.tacticalTimer = 1.2 + Math.random() * 0.8;
                 }
                 if (dummy.coverPosition) {
@@ -3258,12 +3270,14 @@
                         moveSpeed = 0;
                     }
                     if (!shouldTakeCover && dummy.health > 55) dummy.coverPosition = null;
-                } else if (wasRecentlyHit && hasTarget) {
-                    // 被弾直後は距離を取り、左右に不規則に動いて反撃の機会を作る
-                    const angleAway = Math.atan2(-dx, -dz);
-                    moveDir = angleAway + dummy.strafeDirection * (0.35 + Math.random() * 0.35);
-                    moveSpeed = 0.14;
-                    if (targetVisible) dummy.group.rotation.y = Math.atan2(dx, dz);
+                } else if (wasRecentlyHit) {
+                    // 視界外から撃たれても、撃たれた方向を基準に回避する
+                    const awayX = dummy.group.position.x - reactionTarget.x;
+                    const awayZ = dummy.group.position.z - reactionTarget.z;
+                    const angleAway = Math.atan2(awayZ, awayX);
+                    moveDir = angleAway + dummy.strafeDirection * (0.45 + Math.random() * 0.25);
+                    moveSpeed = 0.16;
+                    dummy.group.rotation.y = Math.atan2(reactionTarget.x-dummy.group.position.x,reactionTarget.z-dummy.group.position.z);
                 } else if (chasing && targetVisible) {
                     const angleToTarget = Math.atan2(dz, dx);
                     // CPUごとに異なる攻め方を固定割り当て。人数が増えても同じ型が重ならないよう順番に配る。
@@ -3581,6 +3595,8 @@
             applyRemoteDamage: (fromId, damage, eventId) => {
                 if (!eventId || !Number.isFinite(damage) || damage <= 0 || playerDeathPending || playerHP <= 0) return;
                 playerHP = Math.max(0, playerHP - Math.min(100, damage));
+                const remoteAttacker = window.FPSOnlineClient?.getPlayerPosition?.(fromId);
+                if (remoteAttacker && Number.isFinite(remoteAttacker.x) && Number.isFinite(remoteAttacker.z)) showDamageDirection(remoteAttacker);
                 updatePlayerHealthUI();
                 if (playerHP <= 0 && !playerDeathPending) {
                     playerDeathPending = true;
