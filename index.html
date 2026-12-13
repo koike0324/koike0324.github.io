@@ -2021,6 +2021,24 @@
         const reloadUI = document.getElementById('reload-container');
         const reloadBar = document.getElementById('reload-bar-fill');
         const damageIndicatorsContainer = document.getElementById('damage-indicators');
+        let damageDirectionTimer = null;
+        function showDamageDirection(sourcePosition) {
+            if (!sourcePosition || !damageIndicatorsContainer) return;
+            let marker = document.getElementById('damage-direction-arrow');
+            if (!marker) {
+                marker = document.createElement('div');
+                marker.id = 'damage-direction-arrow';
+                marker.textContent = '▲';
+                marker.style.cssText = 'position:absolute;left:50%;top:15%;font-size:46px;font-weight:900;color:#ff3030;text-shadow:0 0 5px #000,0 0 12px #ff0000;transform-origin:50% 50%;pointer-events:none;z-index:30;opacity:0;transition:opacity .12s;';
+                damageIndicatorsContainer.appendChild(marker);
+            }
+            const worldAngle = Math.atan2(sourcePosition.x - playerPos.x, sourcePosition.z - playerPos.z);
+            const relativeAngle = worldAngle - yaw;
+            marker.style.transform = 'translate(-50%,-50%) rotate(' + relativeAngle + 'rad)';
+            marker.style.opacity = '1';
+            if (damageDirectionTimer) clearTimeout(damageDirectionTimer);
+            damageDirectionTimer = setTimeout(() => { marker.style.opacity = '0'; }, 950);
+        }
 
         const minimapCanvas = document.getElementById('minimap');
         const minimapCtx = minimapCanvas.getContext('2d');
@@ -2076,6 +2094,22 @@
             minimapCtx.strokeStyle = '#ffffff';
             minimapCtx.stroke();
             minimapCtx.restore();
+
+            // 味方CPUは緑の点で表示。敵CPUの位置は表示しない。
+            if (roundModeActive) {
+                for (const ally of dummies) {
+                    if (!ally.isAlive || ally.team !== playerTeam) continue;
+                    const ax = mapX(ally.group.position.x);
+                    const ay = mapY(ally.group.position.z);
+                    minimapCtx.beginPath();
+                    minimapCtx.arc(ax, ay, 3.5, 0, Math.PI * 2);
+                    minimapCtx.fillStyle = '#39e879';
+                    minimapCtx.fill();
+                    minimapCtx.lineWidth = 1;
+                    minimapCtx.strokeStyle = '#062b16';
+                    minimapCtx.stroke();
+                }
+            }
         }
 
         const keys = {};
@@ -2637,6 +2671,9 @@
                 if (hit.object === dummy.head && !isHeadshotWeapon) actualDamage = Math.min(100, Math.round(actualDamage * 1.5));
                 dummy.health -= actualDamage;
                 dummy.hitFlashTimer = dummy.hitFlashDuration;
+                dummy.reactionTimer = 2.1;
+                dummy.reactionSource = { x: playerPos.x, z: playerPos.z };
+                if (Math.random() < 0.35) dummy.strafeDirection *= -1;
                 damagedDummies.set(dummy, (damagedDummies.get(dummy) || 0) + actualDamage);
             }
 
@@ -3174,6 +3211,7 @@
                                 const dealtDamage = Math.max(1, Math.round(totalDamage * landedPellets / pelletCount));
                                 if (targetIsPlayer) {
                                     playerHP = Math.max(0, playerHP - dealtDamage);
+                                    showDamageDirection(dummy.group.position);
                                     updatePlayerHealthUI();
                                     if (playerHP <= 0 && !playerDeathPending) handlePlayerRoundDeath();
                                 } else if (targetDummy && targetDummy.isAlive) {
@@ -3202,8 +3240,10 @@
                 dummy.tacticalTimer = Math.max(0, (dummy.tacticalTimer || 0) - delta);
 
                 // 被弾中・瀕死なら遮蔽物へ下がり、回復や再攻撃の時間を作る
-                const shouldTakeCover = hasTarget && distanceToPlayer < 30 &&
-                    (dummy.health <= 42 || dummy.hitFlashTimer > 0.04);
+                dummy.reactionTimer = Math.max(0, (dummy.reactionTimer || 0) - delta);
+                const wasRecentlyHit = dummy.reactionTimer > 0;
+                const shouldTakeCover = hasTarget && distanceToPlayer < 38 &&
+                    (dummy.health <= 42 || dummy.hitFlashTimer > 0.04 || wasRecentlyHit);
                 if (shouldTakeCover && (!dummy.coverPosition || dummy.tacticalTimer <= 0)) {
                     dummy.coverPosition = findCpuCoverPosition(dummy, targetX, targetZ);
                     dummy.tacticalTimer = 1.2 + Math.random() * 0.8;
@@ -3218,6 +3258,12 @@
                         moveSpeed = 0;
                     }
                     if (!shouldTakeCover && dummy.health > 55) dummy.coverPosition = null;
+                } else if (wasRecentlyHit && hasTarget) {
+                    // 被弾直後は距離を取り、左右に不規則に動いて反撃の機会を作る
+                    const angleAway = Math.atan2(-dx, -dz);
+                    moveDir = angleAway + dummy.strafeDirection * (0.35 + Math.random() * 0.35);
+                    moveSpeed = 0.14;
+                    if (targetVisible) dummy.group.rotation.y = Math.atan2(dx, dz);
                 } else if (chasing && targetVisible) {
                     const angleToTarget = Math.atan2(dz, dx);
                     // CPUごとに異なる攻め方を固定割り当て。人数が増えても同じ型が重ならないよう順番に配る。
