@@ -3751,7 +3751,7 @@
             ammo=ammoByWeapon[currentWeapon]??weapons[currentWeapon].maxAmmo;
             isReloading=false; isFiring=false; reloadUI.style.display='none';
             document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
-            roleSkillCooldown=0; roleSkillPurchased=false; updateRoleSkillUI(); updatePlayerHealthUI();
+            roleSkillCooldown=0; updateRoleSkillUI(); updatePlayerHealthUI();
             roundTimeRemaining=120; roundTimerHudAccumulator=0;
             for (const cpu of dummies) { cpu.searchElapsed=0; cpu.searchTarget=null; cpu.lastKnownTarget=null; cpu.targetMemoryTimer=0; }
             assignRoundTeams();
