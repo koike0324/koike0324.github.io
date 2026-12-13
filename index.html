@@ -1118,6 +1118,7 @@
             <h2 id="pause-title">PAUSED</h2>
             <p id="pause-message" aria-live="polite"></p>
             <button id="pause-resume" type="button">ゲームに戻る</button>
+            <button id="pause-training-shop" type="button" style="display:none;">購入メニュー</button>
             <button id="pause-to-title" type="button">スタート画面に戻る</button>
         </div>
     </div>
@@ -3604,10 +3605,11 @@
         const pauseOverlay = document.getElementById('pause-overlay');
         const buyOverlay = document.getElementById('buy-overlay');
         let buyPhaseActive = false;
+        let trainingShopOpen = false;
         let buyCountdown = 20;
         let buyCountdownInterval = null;
         function updateBuyShopUI() {
-            document.getElementById('buy-credits').textContent = '所持金：' + credits.toLocaleString('ja-JP');
+            document.getElementById('buy-credits').textContent = '所持金：' + (trainingMode ? '∞（無限）' : credits.toLocaleString('ja-JP'));
             document.querySelectorAll('.buy-weapon[data-buy-weapon]').forEach(button => {
                 const id = button.dataset.buyWeapon;
                 const owned = ownedWeapons.has(id);
@@ -3632,7 +3634,8 @@
             if (!buyPhaseActive || ownedWeapons.has(id)) return;
             const price = WEAPON_PRICES[id];
             if (credits < price) { document.getElementById('buy-status').textContent = 'お金が足りません'; return; }
-            credits -= price; ownedWeapons.add(id); ammoByWeapon[id] = weapons[id].maxAmmo;
+            if (!trainingMode) credits -= price;
+            ownedWeapons.add(id); ammoByWeapon[id] = weapons[id].maxAmmo;
             equipWeapon(id);
             document.getElementById('buy-status').textContent = WEAPON_NAMES[id] + 'を購入しました！';
             updateBuyShopUI();
@@ -3642,14 +3645,40 @@
             buyPhaseActive = false; buyOverlay.style.display = 'none';
             if (buyCountdownInterval) clearInterval(buyCountdownInterval);
             buyCountdownInterval = null;
+            if (trainingShopOpen) {
+                trainingShopOpen = false;
+                document.getElementById('buy-countdown').textContent = '訓練中はいつでも購入できます';
+                document.getElementById('buy-start-button').textContent = '戦闘開始';
+                pauseOverlay.style.display = 'flex';
+                isPaused = true;
+                pauseOpenButton.style.display = 'block'; roleSkillButton.style.display = 'block';
+                return;
+            }
             pauseOpenButton.style.display = 'block'; roleSkillButton.style.display = 'block';
             roundTimeRemaining = 120;
             roundTimerHudAccumulator = 0;
             updateRoundHud();
             if (userInitiated && selectedControlMode === 'pc' && document.body.requestPointerLock) document.body.requestPointerLock();
         }
+        function openTrainingBuyShop() {
+            if (!trainingMode || !gameStarted || !isPaused || buyPhaseActive) return;
+            trainingShopOpen = true;
+            buyPhaseActive = true;
+            clearInputState();
+            document.getElementById('buy-title').textContent = '訓練場・購入メニュー';
+            document.getElementById('buy-round-info').textContent = '好きな武器・スキル・装備を自由に購入できます';
+            document.getElementById('buy-status').textContent = '訓練場では購入費用はかかりません';
+            document.getElementById('buy-countdown').textContent = '訓練中はいつでも購入できます';
+            document.getElementById('buy-start-button').textContent = '閉じる';
+            pauseOverlay.style.display = 'none';
+            buyOverlay.style.display = 'flex';
+            updateRoleSkillUI();
+            updateBuyShopUI();
+        }
         function openBuyPhase() {
             if (!roundModeActive) return;
+            document.getElementById('buy-title').textContent = '武器購入フェーズ';
+            document.getElementById('buy-start-button').textContent = '戦闘開始';
             buyPhaseActive = true; buyCountdown = 20; clearInputState();
             if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
             document.getElementById('buy-round-info').textContent = 'ROUND ' + roundNumber + '：武器を購入して準備しよう';
@@ -3674,7 +3703,7 @@
                 document.getElementById('buy-status').textContent = 'スキル購入には1500 credits必要です';
                 return;
             }
-            credits -= 1500;
+            if (!trainingMode) credits -= 1500;
             roleSkillPurchased = true;
             roleSkillCooldown = 0;
             updateRoleSkillUI();
@@ -3684,7 +3713,7 @@
         document.getElementById('buy-smoke').addEventListener('click', () => {
             if (!buyPhaseActive) return;
             if (credits < UTILITY_PRICES.smoke) { document.getElementById('buy-status').textContent = 'スモークの購入には300 credits必要です'; return; }
-            credits -= UTILITY_PRICES.smoke;
+            if (!trainingMode) credits -= UTILITY_PRICES.smoke;
             smokeCharges++;
             document.getElementById('buy-status').textContent = 'スモークを購入しました。どのロールでも使用できます！';
             updateBuyShopUI();
@@ -3692,7 +3721,7 @@
         document.getElementById('buy-grenade').addEventListener('click', () => {
             if (!buyPhaseActive) return;
             if (credits < UTILITY_PRICES.grenade) { document.getElementById('buy-status').textContent = 'グレネードの購入には500 credits必要です'; return; }
-            credits -= UTILITY_PRICES.grenade;
+            if (!trainingMode) credits -= UTILITY_PRICES.grenade;
             grenadeCharges++;
             document.getElementById('buy-status').textContent = 'グレネードを購入しました！';
             updateBuyShopUI();
@@ -3913,6 +3942,7 @@
             if (!gameStarted || buyPhaseActive) return;
             isPaused = Boolean(value);
             pauseOverlay.style.display = isPaused ? 'flex' : 'none';
+            document.getElementById('pause-training-shop').style.display = trainingMode && isPaused ? 'block' : 'none';
             if (isPaused && document.pointerLockElement && document.exitPointerLock) {
                 document.exitPointerLock();
             } else if (!isPaused && selectedControlMode === 'pc' && document.body.requestPointerLock) {
@@ -3921,6 +3951,7 @@
         }
         document.getElementById('pause-open-button').addEventListener('click', () => setPaused(true));
         document.getElementById('pause-resume').addEventListener('click', () => setPaused(false));
+        document.getElementById('pause-training-shop').addEventListener('click', openTrainingBuyShop);
         document.getElementById('pause-to-title').addEventListener('click', () => {
             if (!gameStarted || !isPaused) return;
             clearInputState();
@@ -4344,7 +4375,10 @@
             trainingShots = 0; trainingHits = 0;
             document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
             currentWeapon = 'pistol';
-            ownedWeapons = trainingMode ? new Set(Object.keys(weapons)) : new Set(['pistol']); credits = 3000;
+            ownedWeapons = new Set(['pistol']);
+            credits = trainingMode ? Infinity : 3000;
+            trainingShopOpen = false;
+            document.getElementById('pause-training-shop').style.display = 'none';
             Object.keys(weapons).forEach(id => { ammoByWeapon[id] = weapons[id].maxAmmo; });
             ammoByWeapon.pistol = weapons.pistol.maxAmmo;
             ammo = ammoByWeapon[currentWeapon];
