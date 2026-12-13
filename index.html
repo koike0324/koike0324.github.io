@@ -1080,6 +1080,8 @@
             <h3 id="buy-skill-heading" style="margin:16px 0 8px;color:#b9e8ff;">スキル購入</h3>
             <div id="buy-skill-list">
                 <button class="buy-weapon" id="buy-role-skill" type="button">専用スキルを購入 <span>1500 credits</span></button>
+                <button class="buy-weapon" id="buy-smoke" type="button">スモーク <span>300 credits</span></button>
+                <button class="buy-weapon" id="buy-grenade" type="button">グレネード <span>500 credits</span></button>
             </div>
             <p id="buy-status" aria-live="polite">ピストルは初期装備です</p>
             <p id="buy-countdown">購入時間：20秒</p>
@@ -1816,6 +1818,9 @@
         const WEAPON_PRICES = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
         let ownedWeapons = new Set(['pistol']);
         let credits = 3000;
+        let smokeCharges = 0;
+        let grenadeCharges = 0;
+        const UTILITY_PRICES = { smoke: 300, grenade: 500 };
         let currentWeapon = 'pistol';
         let ammo = weapons[currentWeapon].maxAmmo;
         const ammoByWeapon = Object.fromEntries(Object.entries(weapons).map(([id, data]) => [id, data.maxAmmo]));
@@ -2540,7 +2545,24 @@
                     weapon: currentWeapon
                 });
 
-                if (!hit || hit.object.userData.blocksShots) continue;
+                if (!hit) continue;
+                if (hit.object.userData.isControllerWall) {
+                    // 壁の見た目全体ではなく、中央の胴体帯だけを破壊判定にする。
+                    if (hit.point.y >= 0.62 && hit.point.y <= 1.78) {
+                        hit.object.userData.hp = Math.max(0, hit.object.userData.hp - pelletDamage);
+                        hit.object.material.color.setHex(hit.object.userData.hp > 75 ? 0x4f8caa : hit.object.userData.hp > 0 ? 0xb87943 : 0x5a3434);
+                        if (hit.object.userData.hp <= 0) {
+                            scene.remove(hit.object);
+                            const colliderIndex = colliders.indexOf(hit.object.userData.wallCollider);
+                            if (colliderIndex >= 0) colliders.splice(colliderIndex, 1);
+                            hit.object.geometry.dispose();
+                            hit.object.material.dispose();
+                            showRoleSkillNotice('バリアウォールが破壊された！');
+                        }
+                    }
+                    continue;
+                }
+                if (hit.object.userData.blocksShots) continue;
 
                 const remotePlayerId = hit.object.userData.remotePlayerId;
                 const isHeadshotWeapon = currentWeapon === 'pistol' || currentWeapon === 'sniper' || currentWeapon === 'rifle' || currentWeapon === 'shotgun';
@@ -3573,7 +3595,14 @@
             const skillDef = roleDefinitions[selectedRole];
             skillButton.disabled = roleSkillPurchased || credits < 1500;
             skillButton.innerHTML = skillDef.skill + ' <span>' + (roleSkillPurchased ? '購入済み' : '1500 credits') + '</span>';
-            document.getElementById('buy-skill-heading').textContent = 'スキル購入：' + skillDef.name;
+            document.getElementById('buy-skill-heading').textContent = 'スキル・装備購入（全ロール共通）';
+            const smokeButton = document.getElementById('buy-smoke');
+            const grenadeButton = document.getElementById('buy-grenade');
+            smokeButton.disabled = credits < UTILITY_PRICES.smoke;
+            smokeButton.innerHTML = 'スモーク ×' + smokeCharges + ' <span>' + UTILITY_PRICES.smoke.toLocaleString('ja-JP') + ' credits</span>';
+            grenadeButton.disabled = credits < UTILITY_PRICES.grenade;
+            grenadeButton.innerHTML = 'グレネード ×' + grenadeCharges + ' <span>' + UTILITY_PRICES.grenade.toLocaleString('ja-JP') + ' credits</span>';
+            updateUtilityButtons();
         }
         function purchaseWeapon(id) {
             if (!buyPhaseActive || ownedWeapons.has(id)) return;
@@ -3626,6 +3655,22 @@
             roleSkillCooldown = 0;
             updateRoleSkillUI();
             document.getElementById('buy-status').textContent = roleDefinitions[selectedRole].skill + 'を購入しました！';
+            updateBuyShopUI();
+        });
+        document.getElementById('buy-smoke').addEventListener('click', () => {
+            if (!buyPhaseActive) return;
+            if (credits < UTILITY_PRICES.smoke) { document.getElementById('buy-status').textContent = 'スモークの購入には300 credits必要です'; return; }
+            credits -= UTILITY_PRICES.smoke;
+            smokeCharges++;
+            document.getElementById('buy-status').textContent = 'スモークを購入しました。どのロールでも使用できます！';
+            updateBuyShopUI();
+        });
+        document.getElementById('buy-grenade').addEventListener('click', () => {
+            if (!buyPhaseActive) return;
+            if (credits < UTILITY_PRICES.grenade) { document.getElementById('buy-status').textContent = 'グレネードの購入には500 credits必要です'; return; }
+            credits -= UTILITY_PRICES.grenade;
+            grenadeCharges++;
+            document.getElementById('buy-status').textContent = 'グレネードを購入しました！';
             updateBuyShopUI();
         });
         document.getElementById('buy-start-button').addEventListener('click', () => finishBuyPhase(true));
@@ -3937,6 +3982,126 @@
             clearTimeout(roleSkillNotice._hideTimer);
             roleSkillNotice._hideTimer = setTimeout(() => { roleSkillNotice.style.display = 'none'; }, 2200);
         }
+        function createControllerWall() {
+            const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+            const pos = playerPos.clone().add(forward.multiplyScalar(5.2));
+            if (checkCollision(pos.x, pos.z, 2.8, 0, 2.6)) return false;
+            const wall = new THREE.Mesh(
+                new THREE.BoxGeometry(5.2, 2.4, 0.38),
+                new THREE.MeshStandardMaterial({color:0x4f8caa,roughness:0.72,metalness:0.12})
+            );
+            wall.position.set(pos.x, 1.2, pos.z);
+            wall.rotation.y = yaw;
+            wall.castShadow = true;
+            wall.receiveShadow = true;
+            wall.userData.blocksShots = true;
+            wall.userData.isControllerWall = true;
+            wall.userData.hp = 150;
+            const halfX = Math.abs(Math.cos(yaw))*2.6 + Math.abs(Math.sin(yaw))*0.19;
+            const halfZ = Math.abs(Math.sin(yaw))*2.6 + Math.abs(Math.cos(yaw))*0.19;
+            const wallCollider = {
+                minX: pos.x-halfX, maxX: pos.x+halfX,
+                minZ: pos.z-halfZ, maxZ: pos.z+halfZ,
+                minY: 0, height: 2.4
+            };
+            wall.userData.wallCollider = wallCollider;
+            colliders.push(wallCollider);
+            scene.add(wall);
+            return true;
+        }
+        function updateUtilityButtons() {
+            const smokeButton = document.getElementById('use-smoke-button');
+            const grenadeButton = document.getElementById('use-grenade-button');
+            if (smokeButton) smokeButton.textContent = 'SMOKE ×' + smokeCharges;
+            if (grenadeButton) grenadeButton.textContent = 'GRENADE ×' + grenadeCharges;
+            if (smokeButton) smokeButton.disabled = smokeCharges <= 0;
+            if (grenadeButton) grenadeButton.disabled = grenadeCharges <= 0;
+        }
+        function deploySmoke() {
+            if (!gameStarted || isPaused || buyPhaseActive || smokeCharges <= 0) return;
+            smokeCharges--;
+            const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+            const pos = playerPos.clone().add(forward.multiplyScalar(8));
+            const smoke = new THREE.Mesh(
+                new THREE.SphereGeometry(4.2, 18, 14),
+                new THREE.MeshBasicMaterial({color:0x20242b,transparent:false,opacity:1,depthWrite:true,side:THREE.DoubleSide})
+            );
+            smoke.position.set(pos.x, Math.max(2.5,getGroundHeightAt(pos.x,pos.z)+2.5), pos.z);
+            scene.add(smoke);
+            setTimeout(() => { scene.remove(smoke); smoke.geometry.dispose(); smoke.material.dispose(); }, 4000);
+            updateUtilityButtons();
+            showRoleSkillNotice('スモーク展開！');
+        }
+        function useGrenade() {
+            if (!gameStarted || isPaused || buyPhaseActive || grenadeCharges <= 0 || (roundModeActive && !playerRoundAlive)) return;
+            grenadeCharges--;
+            const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+            const start = camera.getWorldPosition(new THREE.Vector3());
+            const landing = playerPos.clone().add(forward.multiplyScalar(9));
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshStandardMaterial({color:0xf2a33a,emissive:0x6b3100}));
+            orb.position.copy(start);
+            scene.add(orb);
+            const startedAt = performance.now();
+            const flightMs = 720;
+            const animateOrb = () => {
+                const t = Math.min(1, (performance.now()-startedAt)/flightMs);
+                orb.position.set(
+                    start.x+(landing.x-start.x)*t,
+                    start.y+(landing.y-start.y)*t+Math.sin(t*Math.PI)*2.1,
+                    start.z+(landing.z-start.z)*t
+                );
+                if (t < 1) requestAnimationFrame(animateOrb);
+                else {
+                    scene.remove(orb);
+                    orb.geometry.dispose(); orb.material.dispose();
+                    const burst = new THREE.Mesh(
+                        new THREE.SphereGeometry(5.5, 18, 14),
+                        new THREE.MeshBasicMaterial({color:0xffa33b,transparent:true,opacity:0.28,wireframe:true})
+                    );
+                    burst.position.set(landing.x,1.4,landing.z);
+                    scene.add(burst);
+                    setTimeout(() => { scene.remove(burst); burst.geometry.dispose(); burst.material.dispose(); }, 380);
+                    for (const d of dummies) {
+                        if (!d.isAlive || (roundModeActive && d.team === playerTeam)) continue;
+                        if (d.group.position.distanceTo(landing) <= 5.5) {
+                            d.health -= 40;
+                            d.hitFlashTimer = d.hitFlashDuration;
+                            if (d.health <= 0) { d.isAlive=false; d.respawnTimer=roundModeActive?Infinity:3; d.group.visible=false; }
+                        }
+                    }
+                    for (const [id, avatar] of remoteAvatars) {
+                        if (!avatar.visible || (roundModeActive && avatar.userData.team === playerTeam)) continue;
+                        if (avatar.position.distanceTo(landing) <= 5.5) {
+                            window.FPSOnlineClient?.sendEvent?.({
+                                type:'damage', targetId:id, damage:40,
+                                eventId:(crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random())
+                            });
+                        }
+                    }
+                    showRoleSkillNotice('グレネード！');
+                }
+            };
+            updateUtilityButtons();
+            requestAnimationFrame(animateOrb);
+        }
+        const utilityButtonStyle = 'position:fixed;left:14px;z-index:10020;min-width:112px;padding:11px 12px;border:1px solid rgba(255,255,255,.65);border-radius:12px;background:rgba(18,42,60,.94);color:#fff;font:bold 12px sans-serif;touch-action:none;';
+        const smokeUseButton = document.createElement('button');
+        smokeUseButton.id = 'use-smoke-button'; smokeUseButton.type='button';
+        smokeUseButton.style.cssText = utilityButtonStyle+'bottom:142px;';
+        smokeUseButton.addEventListener('pointerdown', e => { e.preventDefault(); deploySmoke(); });
+        document.body.appendChild(smokeUseButton);
+        const grenadeUseButton = document.createElement('button');
+        grenadeUseButton.id = 'use-grenade-button'; grenadeUseButton.type='button';
+        grenadeUseButton.style.cssText = utilityButtonStyle+'bottom:94px;';
+        grenadeUseButton.addEventListener('pointerdown', e => { e.preventDefault(); useGrenade(); });
+        document.body.appendChild(grenadeUseButton);
+        document.addEventListener('keydown', e => {
+            if (e.repeat || e.isComposing || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
+            if (e.code === 'KeyH') { e.preventDefault(); deploySmoke(); }
+            if (e.code === 'KeyG') { e.preventDefault(); useGrenade(); }
+        });
+        updateUtilityButtons();
+
         function activateRoleSkill() {
             if (!gameStarted || isPaused || roundTransition || buyPhaseActive || playerDeathPending) return;
             if (!roleSkillPurchased) { showRoleSkillNotice('購入フェーズでスキルを購入してね'); return; }
@@ -4015,13 +4180,11 @@
                 if (playerHP === before) { showRoleSkillNotice('HPは満タンだよ'); return; }
                 showRoleSkillNotice('応急処置：HP +' + (playerHP-before));
             } else if (selectedRole === 'controller') {
-                const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-                const pos = playerPos.clone().add(forward.multiplyScalar(8));
-                const smoke = new THREE.Mesh(new THREE.SphereGeometry(4.2, 18, 14), new THREE.MeshBasicMaterial({color:0x20242b,transparent:false,opacity:1,depthWrite:true,side:THREE.DoubleSide}));
-                smoke.position.set(pos.x, Math.max(2.5,getGroundHeightAt(pos.x,pos.z)+2.5), pos.z);
-                scene.add(smoke);
-                setTimeout(() => { scene.remove(smoke); smoke.geometry.dispose(); smoke.material.dispose(); }, 4000);
-                showRoleSkillNotice('スモーク展開！');
+                if (!createControllerWall()) {
+                    showRoleSkillNotice('前方に壁を設置できる場所がないよ');
+                    return;
+                }
+                showRoleSkillNotice('バリアウォール設置！耐久力 150');
             }
             roleSkillCooldown = def.cooldown;
             updateRoleSkillUI();
