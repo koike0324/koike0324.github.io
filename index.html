@@ -2028,7 +2028,7 @@
             if (!marker) {
                 marker = document.createElement('div');
                 marker.id = 'damage-direction-arrow';
-                marker.textContent = '▲';
+                marker.textContent = '→';
                 marker.setAttribute('aria-hidden', 'true');
                 marker.style.cssText = 'position:fixed;left:50%;top:13%;font-size:clamp(38px,7vw,58px);line-height:1;color:#ff3030;-webkit-text-stroke:1px #fff;text-shadow:0 0 5px #000,0 0 14px #f00;transform-origin:50% 50%;pointer-events:none;z-index:2147483000;opacity:0;transition:opacity .12s;';
                 document.body.appendChild(marker);
@@ -2037,7 +2037,7 @@
             const dz = sourcePosition.z - playerPos.z;
             const worldAngle = Math.atan2(dx, dz);
             const relativeAngle = worldAngle - yaw;
-            marker.style.transform = 'translate(-50%,-50%) rotate(' + relativeAngle + 'rad)';
+            marker.style.transform = 'translate(-50%,-50%) rotate(' + (relativeAngle - Math.PI / 2) + 'rad)';
             marker.style.opacity = '1';
             if (damageDirectionTimer) clearTimeout(damageDirectionTimer);
             damageDirectionTimer = setTimeout(() => { marker.style.opacity = '0'; }, 1200);
