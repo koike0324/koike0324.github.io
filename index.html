@@ -1043,11 +1043,10 @@
                     <button class="mode-option selected" type="button" data-combat-mode="tdm" aria-pressed="true">⚔️ チームデスマッチ</button>
                 </div>
                 <p id="combat-mode-status" aria-live="polite">チームデスマッチ：敵チームを全滅させてラウンドに勝利</p>
-                <label id="cpu-count-setting" class="setting-row" for="cpu-count">
-                    <span>CPU人数 <strong id="cpu-count-value">4体</strong></span>
-                    <input id="cpu-count" type="range" min="2" max="8" value="4" step="2">
-                </label>
-                <p class="settings-note">CPUは2・4・6・8体から選べます。両チームに同じ人数を配置します。</p>
+                <div id="cpu-count-setting" class="setting-row">
+                    <span>CPU人数 <strong id="cpu-count-value">7人（固定）</strong></span>
+                </div>
+                <p class="settings-note">CPUは7人固定。プレイヤーを含めて味方4人対敵4人で戦います。</p>
             </section>
             <section id="role-step" hidden>
             <h2 id="role-title">AGENT ROLE</h2>
@@ -3660,7 +3659,7 @@
         let defenseScore = 0;
         let playerMatchScore = 0;
         let opponentMatchScore = 0;
-        let selectedCpuCount = 4;
+        let selectedCpuCount = 6;
         let overtimeActive = false;
         let overtimeLastWinner = null;
         let overtimeWinStreak = 0;
@@ -4361,10 +4360,6 @@
         const cpuCountInput = document.getElementById('cpu-count');
         const cpuCountValue = document.getElementById('cpu-count-value');
         const cpuCountSetting = document.getElementById('cpu-count-setting');
-        cpuCountInput.addEventListener('input', () => {
-            selectedCpuCount = Number(cpuCountInput.value);
-            cpuCountValue.textContent = selectedCpuCount + '体';
-        });
         modeOptionButtons.forEach(button => {
             button.addEventListener('click', () => {
                 if (gameStarted) return;
