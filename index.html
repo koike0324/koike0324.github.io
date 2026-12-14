@@ -1349,15 +1349,7 @@
         const accentMat=new THREE.MeshStandardMaterial({color:0x496c70,roughness:0.85});
         const roofMat=new THREE.MeshStandardMaterial({color:0x704b3d,roughness:0.9});
 
-        // 外周の建物群。完全な箱で塞がず、建物の間を移動できるようにする。
-        addBuilding(35,-48,18,18,8,plasterMat);
-        addBuilding(161,-48,18,18,8,brickMat);
-        addBuilding(35,-100,18,20,8,brickMat);
-        addBuilding(161,-100,18,20,8,plasterMat);
-        addBuilding(79,-42,17,13,7,damagedWallMat);
-        addBuilding(117,-42,17,13,7,plasterMat);
-        addBuilding(79,-143,17,14,7,brickMat);
-        addBuilding(117,-143,17,14,7,plasterMat);
+        // FPSarena時代の外周建物は削除。A/Bサイトの壁・遮蔽物・通路は維持する。
 
         // Aメイン：左側からAサイトへ。角を複数作り、長い直線射線を避ける。
         addWall(39,-66,1.4,25,5,brickMat);
