@@ -1349,120 +1349,95 @@
         const accentMat=new THREE.MeshStandardMaterial({color:0x496c70,roughness:0.85});
         const roofMat=new THREE.MeshStandardMaterial({color:0x704b3d,roughness:0.9});
 
-        // Split-inspired original layout: distinct A/B routes, a narrow MID,
-        // and two vertical connectors. This is an original tactical layout, not a 1:1 copy.
-        const decalMatA=new THREE.MeshStandardMaterial({color:0x9b7959,roughness:1,transparent:true,opacity:0.58});
-        const decalMatB=new THREE.MeshStandardMaterial({color:0x687d79,roughness:1,transparent:true,opacity:0.58});
-        const marketMat=new THREE.MeshStandardMaterial({color:0x9b6845,roughness:0.9});
-        const canopyMat=new THREE.MeshStandardMaterial({color:0x8e4f3f,roughness:0.9});
-        const splitAccentMat=new THREE.MeshStandardMaterial({color:0x526b78,roughness:0.86});
-        const splitDarkMat=new THREE.MeshStandardMaterial({color:0x343e49,roughness:0.92});
-        const heavenMat=new THREE.MeshStandardMaterial({color:0x596a75,roughness:0.85});
-        function addGroundMark(x,z,w,d,mat) {
-            const mark=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
-            mark.rotation.x=-Math.PI/2; mark.position.set(x,0.04,z);
-            mark.receiveShadow=true; mark.userData.blocksShots=false; scene.add(mark); return mark;
+        // Three-lane tactical map inspired by Split's broad layout language.
+        // Original geometry and routes; not a 1:1 reproduction of Riot's map.
+        const siteAMat = new THREE.MeshStandardMaterial({color:0x8c6049,roughness:0.94});
+        const siteBMat = new THREE.MeshStandardMaterial({color:0x526e70,roughness:0.94});
+        const midMat = new THREE.MeshStandardMaterial({color:0x6c7470,roughness:0.96});
+        const routeMarkMat = new THREE.MeshBasicMaterial({color:0x9caa9b,transparent:true,opacity:0.22,side:THREE.DoubleSide});
+        const crateMat = new THREE.MeshStandardMaterial({color:0x665344,roughness:0.95});
+        const metalCrateMat = new THREE.MeshStandardMaterial({color:0x46545b,metalness:0.25,roughness:0.8});
+        function mapGroundMark(x,z,w,d,mat) {
+            const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
+            m.rotation.x=-Math.PI/2; m.position.set(x,0.035,z);
+            m.receiveShadow=true; m.userData.blocksShots=false; scene.add(m); return m;
         }
-        function addStreetLamp(x,z) {
-            const poleMat=new THREE.MeshStandardMaterial({color:0x303a3d,metalness:0.65,roughness:0.48});
-            addVisualBox(x,2,z,0.18,4,0.18,poleMat);
-            addVisualBox(x,4.05,z,0.85,0.18,0.42,poleMat);
+        function mapCrate(x,z,w=2.8,d=2.8,h=2.2,mat=crateMat) {
+            return addBox(x,z,w,h,d,mat);
         }
-        function addMarketStall(x,z) {
-            addVisualBox(x,1.05,z,3.1,1.7,1.5,marketMat);
-            addVisualBox(x,2.05,z,3.9,0.16,2.25,woodMat);
-            addVisualBox(x,2.48,z,4.05,0.78,2.3,canopyMat);
+        function mapLamp(x,z) {
+            addVisualBox(x,1.9,z,0.16,3.8,0.16,metalMat);
+            addVisualBox(x,3.85,z,0.8,0.16,0.38,trimMat);
         }
 
-        // A: west side — long outer approach, two sharp turns, then a compact site.
-        addBuilding(35,-48,19,20,8,plasterMat);
-        addBuilding(39,-119,17,18,8,brickMat);
-        addBuilding(67,-145,18,14,7,damagedWallMat);
-        addGroundMark(49,-145,27,22,decalMatA);
-        addWall(25,-69,1.4,31,5,brickMat);
-        addWall(39,-78,1.2,19,4.5,plasterMat);
-        addWall(54,-91,19,1.2,4,stoneMat);
-        addWall(62,-108,1.2,25,5,brickMat);
-        addWall(48,-125,19,1.2,4.5,plasterMat);
-        addWall(31,-140,1.2,22,5,accentMat);
-        addWall(48,-158,25,1.2,4.5,stoneMat);
-        addBox(43,-104,3.2,2.1,2.5,splitDarkMat);
-        addBox(54,-137,3.4,2.2,2.6,roofMat);
-        // A upper overlook: platform and railings are visible; floor-level access remains separate.
-        addVisualBox(49,5.1,-116,13,0.45,4.2,heavenMat);
-        addVisualBox(49,6,-118,13,1.4,0.3,trimMat);
-        addVisualBox(42.8,6,-116,0.3,1.4,4.2,trimMat);
-        addVisualBox(55.2,6,-116,0.3,1.4,4.2,trimMat);
+        // Spawn courtyard: deliberately open directly ahead so the player never starts facing a wall.
+        mapGroundMark(98,-34,34,24,midMat);
+        addWall(77,-61,1.2,30,4.5,stoneMat);
+        addWall(119,-61,1.2,30,4.5,stoneMat);
+        addWall(88,-77,20,1.2,4,brickMat);
+        addWall(108,-77,20,1.2,4,plasterMat);
+        mapCrate(98,-69,3.4,2.2,2.4,metalCrateMat);
 
-        // B: east side — a different, tighter entry and a wider plant-site courtyard.
-        addBuilding(160,-48,20,19,8,brickMat);
-        addBuilding(157,-119,18,19,9,plasterMat);
-        addBuilding(128,-145,18,15,7,damagedWallMat);
-        addGroundMark(147,-145,29,23,decalMatB);
-        addWall(171,-68,1.4,31,5,plasterMat);
-        addWall(157,-78,1.2,19,4.5,brickMat);
-        addWall(143,-91,18,1.2,4,stoneMat);
-        addWall(135,-108,1.2,25,5,accentMat);
-        addWall(149,-125,18,1.2,4.5,brickMat);
-        addWall(166,-140,1.2,22,5,plasterMat);
-        addWall(149,-158,25,1.2,4.5,stoneMat);
-        addBox(153,-104,3.2,2.1,2.5,splitDarkMat);
-        addBox(142,-137,3.4,2.2,2.6,accentMat);
-        addVisualBox(148,5.1,-116,13,0.45,4.2,heavenMat);
-        addVisualBox(148,6,-118,13,1.4,0.3,trimMat);
-        addVisualBox(141.8,6,-116,0.3,1.4,4.2,trimMat);
-        addVisualBox(154.2,6,-116,0.3,1.4,4.2,trimMat);
+        // MID control: a long central lane, offset cover, and separate west/east exits.
+        mapGroundMark(98,-94,23,30,routeMarkMat);
+        addWall(86,-91,1.2,24,4.8,brickMat);
+        addWall(110,-91,1.2,24,4.8,plasterMat);
+        addWall(92,-105,12,1.2,4,stoneMat);
+        addWall(104,-82,12,1.2,4,accentMat);
+        mapCrate(98,-94,3.8,2.8,2.7,crateMat);
+        mapCrate(91,-119,2.8,2.4,2.1,metalCrateMat);
+        mapCrate(106,-70,2.6,2.2,2.0,crateMat);
 
-        // MID: a narrow, readable central spine with offset cover and three route choices.
-        addGroundMark(98,-91,25,24,decalMatB);
-        addWall(83,-55,1.2,28,4.8,stoneMat);
-        addWall(113,-55,1.2,28,4.8,stoneMat);
-        addWall(90,-72,15,1.2,4,brickMat);
-        addWall(106,-83,15,1.2,4,plasterMat);
-        addWall(91,-99,1.2,20,4.8,accentMat);
-        addWall(106,-110,1.2,20,4.8,brickMat);
-        addBox(98,-91,4,2.8,4,splitAccentMat);
-        addBox(98,-91,5,0.55,5,roofMat);
-        addMarketStall(87,-91);
-        addStreetLamp(116,-96);
-        // MID-to-A connector bends west before reaching A.
-        addWall(75,-105,17,1.2,4,stoneMat);
-        addWall(69,-120,1.2,19,4.8,brickMat);
-        addWall(82,-132,15,1.2,4,plasterMat);
-        // MID-to-B connector bends east and opens into B's narrow entrance.
-        addWall(121,-105,17,1.2,4,stoneMat);
-        addWall(127,-120,1.2,19,4.8,accentMat);
-        addWall(114,-132,15,1.2,4,brickMat);
+        // WEST branch to A: bends twice; the gaps form the actual playable corridor.
+        addWall(73,-87,1.2,22,4.8,stoneMat);
+        addWall(61,-101,22,1.2,4,brickMat);
+        addWall(52,-116,1.2,25,4.8,plasterMat);
+        addWall(67,-130,29,1.2,4,accentMat);
+        addWall(36,-137,1.2,22,4.8,brickMat);
+        addWall(48,-151,25,1.2,4,stoneMat);
+        mapGroundMark(48,-143,28,24,siteAMat);
+        // A site has a wide plant floor, a back pocket and two distinct entry angles.
+        addBuilding(33,-119,13,13,6.5,plasterMat);
+        addBuilding(66,-151,15,13,6.5,brickMat);
+        addWall(60,-139,1.2,12,4,stoneMat);
+        addWall(43,-128,12,1.2,3.8,accentMat);
+        mapCrate(48,-140,4.2,3.0,2.6,crateMat);
+        mapCrate(58,-151,2.8,2.5,2.1,metalCrateMat);
 
-        // North-side spawn: two offset lanes feed into MID; avoid a single straight sightline.
-        addBuilding(69,-34,17,13,7,damagedWallMat);
-        addBuilding(127,-34,17,13,7,plasterMat);
-        addWall(86,-27,1.2,15,4.5,stoneMat);
-        addWall(110,-27,1.2,15,4.5,brickMat);
-        addWall(77,-42,17,1.2,4,plasterMat);
-        addWall(119,-42,17,1.2,4,accentMat);
-        addWall(91,-51,12,1.2,3.8,brickMat);
-        addWall(105,-60,12,1.2,3.8,stoneMat);
-        addBox(91,-47,3.2,2.2,2.4,splitDarkMat);
+        // EAST branch to B: different bends and a tighter final choke.
+        addWall(123,-88,1.2,24,4.8,accentMat);
+        addWall(136,-102,23,1.2,4,plasterMat);
+        addWall(146,-117,1.2,25,4.8,brickMat);
+        addWall(132,-131,27,1.2,4,stoneMat);
+        addWall(160,-139,1.2,20,4.8,plasterMat);
+        addWall(148,-151,25,1.2,4,accentMat);
+        mapGroundMark(148,-143,29,25,siteBMat);
+        addBuilding(164,-119,13,14,7,brickMat);
+        addBuilding(130,-151,15,13,6.5,plasterMat);
+        addWall(136,-139,1.2,12,4,stoneMat);
+        addWall(153,-128,12,1.2,3.8,brickMat);
+        mapCrate(148,-141,4.2,3.0,2.6,metalCrateMat);
+        mapCrate(139,-153,2.8,2.5,2.1,crateMat);
 
-        // Two tower-like connector landmarks, placed beside rather than inside the main lanes.
-        addWall(73,-115,3.2,3.2,7,splitDarkMat);
-        addVisualBox(73,7.4,-115,4.2,0.35,4.2,metalMat);
-        addVisualBox(73,3.4,-115,0.22,6.8,0.22,metalMat);
-        addWall(123,-115,3.2,3.2,7,splitDarkMat);
-        addVisualBox(123,7.4,-115,4.2,0.35,4.2,metalMat);
-        addVisualBox(123,3.4,-115,0.22,6.8,0.22,metalMat);
+        // Short connector routes around MID: each one is offset to avoid a single straight sightline.
+        addWall(78,-119,15,1.2,3.8,plasterMat);
+        addWall(70,-133,1.2,17,4.5,brickMat);
+        addWall(117,-119,15,1.2,3.8,stoneMat);
+        addWall(126,-133,1.2,17,4.5,accentMat);
 
-        // Small cover pieces are staggered so each lane has distinct angles.
-        for(const p of [[58,-57],[74,-83],[121,-58],[138,-82],[88,-117],[108,-124],[34,-100],[163,-101],[48,-132],[151,-132]]) addBox(p[0],p[1],2.6,2.1,2.3,stoneMat);
-        for(const p of [[32,-83],[63,-72],[132,-72],[165,-84],[84,-64],[112,-102]]) addStreetLamp(p[0],p[1]);
+        // Elevated-looking connector towers are landmarks only; ground movement remains supported.
+        addWall(75,-113,3.4,3.4,6.5,metalCrateMat);
+        addVisualBox(75,6.9,-113,4.4,0.35,4.4,metalMat);
+        addWall(121,-113,3.4,3.4,6.5,metalCrateMat);
+        addVisualBox(121,6.9,-113,4.4,0.35,4.4,metalMat);
 
-        // Outer boundary retained to match the existing movement/collision world bounds.
-        const boundaryMat=new THREE.MeshStandardMaterial({color:0x373b3d,roughness:0.95});
-        addBox(98,-163,154,5,2,boundaryMat);
-        addBox(98,-21,154,5,2,boundaryMat);
-        addBox(21,-92,2,5,142,boundaryMat);
-        addBox(175,-92,2,5,142,boundaryMat);
+        // Outer playable boundary.
+        const mapBoundaryMat=new THREE.MeshStandardMaterial({color:0x343b3d,roughness:0.98});
+        addBox(98,-162,150,5,2,mapBoundaryMat);
+        addBox(98,-22,150,5,2,mapBoundaryMat);
+        addBox(23,-92,2,5,140,mapBoundaryMat);
+        addBox(173,-92,2,5,140,mapBoundaryMat);
+        for(const p of [[33,-91],[64,-88],[133,-88],[164,-92],[41,-108],[155,-108],[84,-128],[112,-128]]) mapLamp(p[0],p[1]);
 
         function createDummy(x, z) {
             const dummyGroup = new THREE.Group();
@@ -1987,87 +1962,50 @@
         const mapY = z => (DUMMY_BOUNDS.maxZ - z) * MINIMAP_SCALE + MINIMAP_OFFSET_Y;
 
         function updateMinimap() {
-            minimapCtx.fillStyle = '#202a2b';
-            minimapCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+            minimapCtx.fillStyle = '#202829';
+            minimapCtx.fillRect(0,0,minimapCanvas.width,minimapCanvas.height);
 
-            // Rebuilt layout zones and lanes: drawn from the same world coordinates as the 3D map.
-            const zone=(x,z,w,d,color,label)=>{
-                minimapCtx.fillStyle=color;
-                minimapCtx.fillRect(mapX(x-w/2),mapY(z+d/2),w*MINIMAP_SCALE,d*MINIMAP_SCALE);
-                minimapCtx.fillStyle='#f3eee5';
-                minimapCtx.font='bold 9px sans-serif';
-                minimapCtx.textAlign='center';
-                minimapCtx.fillText(label,mapX(x),mapY(z));
-            };
-            zone(49,-145,27,22,'rgba(183,112,75,0.34)','A SITE');
-            zone(98,-91,25,24,'rgba(90,145,151,0.32)','MID');
-            zone(147,-145,29,23,'rgba(183,112,75,0.34)','B SITE');
-            minimapCtx.strokeStyle='rgba(230,220,195,0.7)';
-            minimapCtx.lineWidth=3;
-            minimapCtx.beginPath();
-            minimapCtx.moveTo(mapX(98),mapY(-27));
-            minimapCtx.lineTo(mapX(98),mapY(-91));
-            minimapCtx.stroke();
-            minimapCtx.beginPath();
-            minimapCtx.moveTo(mapX(98),mapY(-91));
-            minimapCtx.lineTo(mapX(69),mapY(-120));
-            minimapCtx.lineTo(mapX(49),mapY(-145));
-            minimapCtx.moveTo(mapX(98),mapY(-91));
-            minimapCtx.lineTo(mapX(127),mapY(-120));
-            minimapCtx.lineTo(mapX(147),mapY(-145));
-            minimapCtx.stroke();
-
-            minimapCtx.strokeStyle = '#444444';
-            minimapCtx.lineWidth = 0.5;
-            for(let i = 0; i <= 10; i++) {
-                minimapCtx.beginPath();
-                minimapCtx.moveTo(i * 15, 0);
-                minimapCtx.lineTo(i * 15, minimapCanvas.height);
-                minimapCtx.stroke();
-            }
-
-            minimapCtx.fillStyle = '#8b7d72';
+            // Draw the actual collision geometry from the same world-space colliders as the 3D level.
+            minimapCtx.fillStyle = '#827b6f';
             for(const c of colliders) {
-                const px = mapX(c.minX);
-                const py = mapY(c.maxZ);
-                const pw = (c.maxX - c.minX) * MINIMAP_SCALE;
-                const ph = (c.maxZ - c.minZ) * MINIMAP_SCALE;
-                minimapCtx.fillRect(px, py, pw, ph);
+                const px=mapX(c.minX), py=mapY(c.maxZ);
+                const pw=Math.max(1,(c.maxX-c.minX)*MINIMAP_SCALE);
+                const ph=Math.max(1,(c.maxZ-c.minZ)*MINIMAP_SCALE);
+                minimapCtx.fillRect(px,py,pw,ph);
             }
 
-            // プレイヤーを進行方向が分かるブーメラン型で表示
-            const playerPx = mapX(playerPos.x);
-            const playerPy = mapY(playerPos.z);
-            minimapCtx.save();
-            minimapCtx.translate(playerPx, playerPy);
-            // yawの前方ベクトルをミニマップの上下左右に正しく変換
-            minimapCtx.rotate(yaw + Math.PI);
-            minimapCtx.beginPath();
-            minimapCtx.moveTo(0, -6);
-            minimapCtx.lineTo(6, 4);
-            minimapCtx.quadraticCurveTo(2, 2, 0, 0.5);
-            minimapCtx.quadraticCurveTo(-2, 2, -6, 4);
-            minimapCtx.closePath();
-            minimapCtx.fillStyle = '#00ff00';
-            minimapCtx.fill();
-            minimapCtx.lineWidth = 1.5;
-            minimapCtx.strokeStyle = '#ffffff';
-            minimapCtx.stroke();
-            minimapCtx.restore();
+            // Route overlays are deliberately drawn after walls so the three-lane structure stays readable.
+            const line=(points,color,width)=>{
+                minimapCtx.beginPath();
+                points.forEach((p,i)=>{const x=mapX(p[0]),y=mapY(p[1]); if(i===0) minimapCtx.moveTo(x,y); else minimapCtx.lineTo(x,y);});
+                minimapCtx.strokeStyle=color; minimapCtx.lineWidth=width; minimapCtx.lineCap='round'; minimapCtx.lineJoin='round'; minimapCtx.stroke();
+            };
+            line([[98,-31],[98,-63],[98,-94]],'#d7d1b9',4);
+            line([[98,-94],[73,-101],[61,-116],[48,-143]],'#d7b18b',3.5);
+            line([[98,-94],[123,-101],[136,-117],[148,-143]],'#8eb9b4',3.5);
+            const label=(x,z,t)=>{
+                minimapCtx.font='bold 9px sans-serif'; minimapCtx.textAlign='center';
+                minimapCtx.fillStyle='#f5f1e7'; minimapCtx.fillText(t,mapX(x),mapY(z));
+            };
+            label(98,-35,'SPAWN'); label(98,-93,'MID'); label(48,-143,'A SITE'); label(148,-143,'B SITE');
 
-            // 味方CPUは緑の点で表示。敵CPUの位置は表示しない。
-            if (roundModeActive) {
-                for (const ally of dummies) {
-                    if (!ally.isAlive || ally.team !== playerTeam) continue;
-                    const ax = mapX(ally.group.position.x);
-                    const ay = mapY(ally.group.position.z);
-                    minimapCtx.beginPath();
-                    minimapCtx.arc(ax, ay, 3.5, 0, Math.PI * 2);
-                    minimapCtx.fillStyle = '#39e879';
-                    minimapCtx.fill();
-                    minimapCtx.lineWidth = 1;
-                    minimapCtx.strokeStyle = '#062b16';
-                    minimapCtx.stroke();
+            minimapCtx.strokeStyle='rgba(255,255,255,0.12)'; minimapCtx.lineWidth=0.5;
+            for(let i=0;i<=10;i++){minimapCtx.beginPath();minimapCtx.moveTo(i*15,0);minimapCtx.lineTo(i*15,150);minimapCtx.stroke();}
+
+            const playerPx=mapX(playerPos.x), playerPy=mapY(playerPos.z);
+            minimapCtx.save(); minimapCtx.translate(playerPx,playerPy); minimapCtx.rotate(yaw+Math.PI);
+            minimapCtx.beginPath(); minimapCtx.moveTo(0,-6); minimapCtx.lineTo(5,4);
+            minimapCtx.lineTo(0,1); minimapCtx.lineTo(-5,4); minimapCtx.closePath();
+            minimapCtx.fillStyle='#00ff72'; minimapCtx.fill(); minimapCtx.lineWidth=1.5;
+            minimapCtx.strokeStyle='#fff'; minimapCtx.stroke(); minimapCtx.restore();
+
+            if(roundModeActive) {
+                for(const ally of dummies) {
+                    if(!ally.isAlive||ally.team!==playerTeam) continue;
+                    const ax=mapX(ally.group.position.x), ay=mapY(ally.group.position.z);
+                    minimapCtx.beginPath(); minimapCtx.arc(ax,ay,3.2,0,Math.PI*2);
+                    minimapCtx.fillStyle='#39e879'; minimapCtx.fill();
+                    minimapCtx.lineWidth=1; minimapCtx.strokeStyle='#062b16'; minimapCtx.stroke();
                 }
             }
         }
@@ -2800,7 +2738,7 @@
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
         // 遮蔽物や建物の中に重ならない安全な位置を探して開始・復帰
         // 攻撃側・防衛側の開始位置。マップ両端に配置する
-        const PLAYER_TEAM_SPAWN = { x: 98, z: -25 };
+        const PLAYER_TEAM_SPAWN = { x: 98, z: -31 };
         const ENEMY_TEAM_SPAWN = { x: 98, z: -153 };
         function findCityStartPosition() {
             return { x: PLAYER_TEAM_SPAWN.x, z: PLAYER_TEAM_SPAWN.z };
@@ -4438,6 +4376,12 @@
             } else {
                 targets.forEach(target => { const pos = findOpenPosition(1); target.position.set(pos.x,2+Math.random()*4,pos.z); target.scale.set(1,1,1); });
             }
+            // Final start-of-match camera reset: do this after round setup because it may respawn the player again.
+            yaw = 0;
+            pitch = -0.04;
+            clearInputState();
+            camera.position.copy(playerPos);
+            camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
             gameStarted = true;
             document.getElementById('health-hud').hidden = false;
             document.getElementById('health-hud').style.setProperty('display', 'block', 'important');
