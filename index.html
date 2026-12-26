@@ -1349,10 +1349,11 @@
         const accentMat=new THREE.MeshStandardMaterial({color:0x496c70,roughness:0.85});
         const roofMat=new THREE.MeshStandardMaterial({color:0x704b3d,roughness:0.9});
 
-        // Three-lane tactical map inspired by Split's broad layout language.
-        // Original geometry and routes; not a 1:1 reproduction of Riot's map.
+        // Three-site tactical map: original layout with three accessible plant sites.
+        // The three sites are open play spaces; surrounding walls hide out-of-bounds scenery.
         const siteAMat = new THREE.MeshStandardMaterial({color:0x8c6049,roughness:0.94});
         const siteBMat = new THREE.MeshStandardMaterial({color:0x526e70,roughness:0.94});
+        const siteCMat = new THREE.MeshStandardMaterial({color:0x77736d,roughness:0.96});
         const midMat = new THREE.MeshStandardMaterial({color:0x6c7470,roughness:0.96});
         const routeMarkMat = new THREE.MeshBasicMaterial({color:0x9caa9b,transparent:true,opacity:0.22,side:THREE.DoubleSide});
         const crateMat = new THREE.MeshStandardMaterial({color:0x665344,roughness:0.95});
@@ -1370,143 +1371,106 @@
             addVisualBox(x,3.85,z,0.8,0.16,0.38,trimMat);
         }
 
-        // Spawn courtyard: deliberately open directly ahead so the player never starts facing a wall.
-        mapGroundMark(98,-34,34,24,midMat);
-        addWall(77,-61,1.2,30,4.5,stoneMat);
-        addWall(119,-61,1.2,30,4.5,stoneMat);
-        addWall(88,-77,20,1.2,4,brickMat);
-        addWall(108,-77,20,1.2,4,plasterMat);
-        mapCrate(98,-69,3.4,2.2,2.4,metalCrateMat);
+        // Attacker spawn: safe open courtyard with two clear exits, not an obstructed starting point.
+        mapGroundMark(98,-31,32,18,midMat);
+        addWall(80,-22,1.4,18,5,stoneMat);
+        addWall(116,-22,1.4,18,5,stoneMat);
+        addWall(86,-40,13,1.3,4.5,brickMat);
+        addWall(110,-40,13,1.3,4.5,plasterMat);
+        mapCrate(98,-35,3.2,2.2,2.1,metalCrateMat);
 
-        // Dense spawn approach: staggered partitions create a winding route instead of a wide empty courtyard.
-        // Every segment uses addWall/mapCrate, so it has real movement and shot collision.
-        addWall(87,-43,17,1.4,5.2,brickMat);
-        addWall(108,-52,17,1.4,5.2,plasterMat);
-        addWall(89,-63,19,1.4,5.0,stoneMat);
-        addWall(111,-71,15,1.4,4.8,accentMat);
-        mapCrate(101,-45,3.2,2.4,2.3,metalCrateMat);
-        mapCrate(81,-55,2.8,2.8,2.5,crateMat);
-        mapCrate(117,-64,3.0,2.6,2.4,crateMat);
-        // Small side pockets and short return walls break long sightlines.
-        addWall(78,-49,1.3,10,4.4,stoneMat);
-        addWall(121,-59,1.3,12,4.4,brickMat);
-        addWall(83,-70,1.3,9,4.2,plasterMat);
-        addWall(116,-76,1.3,8,4.2,stoneMat);
+        // Lower hub: three routes branch out from a compact, covered central area.
+        mapGroundMark(98,-62,38,22,routeMarkMat);
+        addWall(85,-55,1.3,15,4.8,brickMat);
+        addWall(111,-67,1.3,15,4.8,plasterMat);
+        addWall(92,-73,13,1.2,4.2,stoneMat);
+        addWall(104,-48,12,1.2,4.2,accentMat);
+        mapCrate(98,-61,3.4,2.6,2.3,crateMat);
+        mapCrate(88,-48,2.6,2.4,2.0,metalCrateMat);
+        mapCrate(108,-75,2.8,2.4,2.1,crateMat);
 
-        // MID control: a long central lane, offset cover, and separate west/east exits.
-        mapGroundMark(98,-94,23,30,routeMarkMat);
-        addWall(86,-91,1.2,24,4.8,brickMat);
-        addWall(110,-91,1.2,24,4.8,plasterMat);
-        addWall(92,-105,12,1.2,4,stoneMat);
-        addWall(104,-82,12,1.2,4,accentMat);
-        mapCrate(98,-94,3.8,2.8,2.7,crateMat);
-        mapCrate(91,-119,2.8,2.4,2.1,metalCrateMat);
-        mapCrate(106,-70,2.6,2.2,2.0,crateMat);
+        // Central MID: staggered rooms, narrow connectors and offset cover break long sightlines.
+        mapGroundMark(98,-91,28,24,midMat);
+        addWall(87,-87,1.3,20,4.8,brickMat);
+        addWall(109,-99,1.3,20,4.8,plasterMat);
+        addWall(94,-103,13,1.3,4.2,stoneMat);
+        addWall(102,-79,13,1.3,4.2,accentMat);
+        addWall(79,-94,1.3,12,4.5,stoneMat);
+        addWall(117,-86,1.3,12,4.5,brickMat);
+        mapCrate(98,-91,3.6,2.8,2.5,crateMat);
+        mapCrate(91,-78,2.8,2.4,2.1,metalCrateMat);
+        mapCrate(106,-105,2.8,2.4,2.1,crateMat);
 
-        // MID is a compact sequence of rooms and angled cover, not one open rectangle.
-        addWall(92,-87,1.3,11,4.8,brickMat);
-        addWall(104,-99,1.3,12,4.8,plasterMat);
-        addWall(91,-111,13,1.3,4.2,stoneMat);
-        addWall(108,-119,12,1.3,4.2,accentMat);
-        addWall(82,-101,1.3,12,4.5,stoneMat);
-        addWall(115,-108,1.3,12,4.5,brickMat);
-        mapCrate(99,-84,3.2,2.5,2.3,crateMat);
-        mapCrate(86,-115,3.0,2.5,2.2,metalCrateMat);
-        mapCrate(111,-91,2.8,2.4,2.2,crateMat);
+        // WEST / C route: a winding corridor with two visible turns and an open entrance to C.
+        addWall(72,-53,1.3,18,4.8,stoneMat);
+        addWall(62,-68,20,1.3,4.2,brickMat);
+        addWall(57,-83,1.3,20,4.8,plasterMat);
+        addWall(69,-98,24,1.3,4.2,accentMat);
+        addWall(36,-105,1.3,18,4.8,brickMat);
+        addWall(48,-116,23,1.3,4.2,stoneMat);
+        mapCrate(67,-81,3.0,2.5,2.2,crateMat);
+        mapCrate(45,-99,2.8,2.4,2.0,metalCrateMat);
 
-        // WEST branch to A: bends twice; the gaps form the actual playable corridor.
-        addWall(73,-87,1.2,22,4.8,stoneMat);
-        addWall(61,-101,22,1.2,4,brickMat);
-        addWall(52,-116,1.2,25,4.8,plasterMat);
-        addWall(67,-130,29,1.2,4,accentMat);
-        addWall(36,-137,1.2,22,4.8,brickMat);
-        addWall(48,-151,25,1.2,4,stoneMat);
-        mapGroundMark(48,-143,28,24,siteAMat);
-        // A site has a wide plant floor, a back pocket and two distinct entry angles.
-        addBuilding(33,-119,13,13,6.5,plasterMat);
-        addBuilding(66,-151,15,13,6.5,brickMat);
-        addWall(60,-139,1.2,12,4,stoneMat);
-        addWall(43,-128,12,1.2,3.8,accentMat);
-        mapCrate(48,-140,4.2,3.0,2.6,crateMat);
-        mapCrate(58,-151,2.8,2.5,2.1,metalCrateMat);
+        // C SITE: accessible floor with two entry gaps, side cover and a rear pocket.
+        mapGroundMark(47,-137,31,27,siteCMat);
+        addWall(31,-133,1.3,22,4.8,stoneMat);
+        addWall(63,-133,1.3,22,4.8,brickMat);
+        addWall(47,-151,31,1.3,4.2,plasterMat);
+        addWall(38,-123,12,1.3,3.8,accentMat);
+        addWall(57,-143,12,1.3,3.8,stoneMat);
+        mapCrate(45,-135,4.0,3.0,2.5,crateMat);
+        mapCrate(56,-145,2.8,2.4,2.1,metalCrateMat);
+        // C link and short flank connector.
+        addWall(76,-119,13,1.3,4.0,brickMat);
+        addWall(82,-132,1.3,15,4.5,stoneMat);
 
-        // A approach and plant zone: additional cubicles, short walls and staggered cover.
-        addWall(45,-108,13,1.2,4.2,plasterMat);
-        addWall(58,-119,1.2,12,4.6,brickMat);
-        addWall(43,-124,12,1.2,4.0,stoneMat);
-        addWall(54,-135,1.2,10,4.4,accentMat);
-        addWall(38,-145,10,1.2,3.8,plasterMat);
-        mapCrate(47,-116,3.0,2.6,2.2,crateMat);
-        mapCrate(61,-143,3.1,2.5,2.3,metalCrateMat);
-        addWall(72,-143,1.2,9,4.2,stoneMat);
+        // CENTER / B route: the shortest route is not straight; offset walls form an elbow.
+        addWall(91,-111,1.3,14,4.8,brickMat);
+        addWall(105,-119,1.3,16,4.8,plasterMat);
+        addWall(95,-128,11,1.3,4.0,accentMat);
+        mapCrate(99,-114,3.0,2.4,2.2,metalCrateMat);
 
-        // EAST branch to B: different bends and a tighter final choke.
-        addWall(123,-88,1.2,24,4.8,accentMat);
-        addWall(136,-102,23,1.2,4,plasterMat);
-        addWall(146,-117,1.2,25,4.8,brickMat);
-        addWall(132,-131,27,1.2,4,stoneMat);
-        addWall(160,-139,1.2,20,4.8,plasterMat);
-        addWall(148,-151,25,1.2,4,accentMat);
-        mapGroundMark(148,-143,29,25,siteBMat);
-        addBuilding(164,-119,13,14,7,brickMat);
-        addBuilding(130,-151,15,13,6.5,plasterMat);
-        addWall(136,-139,1.2,12,4,stoneMat);
-        addWall(153,-128,12,1.2,3.8,brickMat);
-        mapCrate(148,-141,4.2,3.0,2.6,metalCrateMat);
-        mapCrate(139,-153,2.8,2.5,2.1,crateMat);
+        // B SITE: central open plant space, with cover islands and two approach openings.
+        mapGroundMark(98,-143,28,20,siteBMat);
+        addWall(83,-142,1.3,15,4.8,stoneMat);
+        addWall(113,-142,1.3,15,4.8,brickMat);
+        addWall(98,-154,28,1.3,4.2,plasterMat);
+        addWall(91,-133,10,1.3,3.8,accentMat);
+        addWall(106,-148,10,1.3,3.8,stoneMat);
+        mapCrate(98,-141,3.8,2.8,2.5,crateMat);
+        mapCrate(107,-151,2.6,2.3,2.0,metalCrateMat);
+        // B connectors toward C and A keep the three-site map connected.
+        addWall(79,-143,1.3,12,4.4,brickMat);
+        addWall(117,-143,1.3,12,4.4,plasterMat);
 
-        // B approach and plant zone: separate room-like pockets and layered cover.
-        addWall(139,-108,13,1.2,4.2,brickMat);
-        addWall(128,-119,1.2,12,4.6,plasterMat);
-        addWall(151,-124,12,1.2,4.0,accentMat);
-        addWall(141,-135,1.2,10,4.4,stoneMat);
-        addWall(158,-145,10,1.2,3.8,brickMat);
-        mapCrate(147,-116,3.0,2.6,2.2,metalCrateMat);
-        mapCrate(134,-143,3.1,2.5,2.3,crateMat);
-        addWall(124,-143,1.2,9,4.2,plasterMat);
+        // EAST / A route: separate bends and a tighter elbow before opening into A.
+        addWall(124,-53,1.3,18,4.8,accentMat);
+        addWall(134,-68,20,1.3,4.2,plasterMat);
+        addWall(139,-84,1.3,21,4.8,brickMat);
+        addWall(127,-99,24,1.3,4.2,stoneMat);
+        addWall(160,-105,1.3,18,4.8,plasterMat);
+        addWall(148,-116,23,1.3,4.2,accentMat);
+        mapCrate(129,-82,3.0,2.5,2.2,metalCrateMat);
+        mapCrate(153,-99,2.8,2.4,2.0,crateMat);
 
-        // Short connector routes around MID: each one is offset to avoid a single straight sightline.
-        addWall(78,-119,15,1.2,3.8,plasterMat);
-        addWall(70,-133,1.2,17,4.5,brickMat);
-        addWall(117,-119,15,1.2,3.8,stoneMat);
-        addWall(126,-133,1.2,17,4.5,accentMat);
+        // A SITE: open and enterable from two angles, with a back pocket and multiple cover pieces.
+        mapGroundMark(150,-137,31,27,siteAMat);
+        addWall(134,-133,1.3,22,4.8,brickMat);
+        addWall(166,-133,1.3,22,4.8,stoneMat);
+        addWall(150,-151,31,1.3,4.2,plasterMat);
+        addWall(141,-123,12,1.3,3.8,accentMat);
+        addWall(159,-143,12,1.3,3.8,brickMat);
+        mapCrate(149,-135,4.0,3.0,2.5,crateMat);
+        mapCrate(158,-145,2.8,2.4,2.1,metalCrateMat);
+        // A link and connector toward B.
+        addWall(121,-119,13,1.3,4.0,stoneMat);
+        addWall(116,-132,1.3,15,4.5,accentMat);
 
-        // Elevated-looking connector towers are landmarks only; ground movement remains supported.
-        addWall(75,-113,3.4,3.4,6.5,metalCrateMat);
-        addVisualBox(75,6.9,-113,4.4,0.35,4.4,metalMat);
-        addWall(121,-113,3.4,3.4,6.5,metalCrateMat);
-        addVisualBox(121,6.9,-113,4.4,0.35,4.4,metalMat);
-
-        // Background / dark void regions are converted into solid architectural wall masses.
-        // These blocks close off non-playable space while preserving the spawn, MID, A and B lanes.
+        // Defender-side back wall and outer scenery masks: no walkable ledges or hidden platforms.
         const backgroundWallMat=new THREE.MeshStandardMaterial({color:0x555b58,roughness:0.98});
-        const darkWallMat=new THREE.MeshStandardMaterial({color:0x3f4949,roughness:0.96});
-        const addBackgroundMass=(x,z,w,d,h=8,mat=backgroundWallMat)=>{
-            addWall(x,z,w,d,h,mat);
-            addVisualBox(x,h+0.12,z,w+0.25,0.24,d+0.25,trimMat);
-        };
-
-        // West background: solid blocks outside A Main and its approach.
-        addBackgroundMass(31,-54,17,19,8,darkWallMat);
-        addBackgroundMass(31,-83,17,22,8,backgroundWallMat);
-        addBackgroundMass(29,-105,13,15,7,darkWallMat);
-        addBackgroundMass(42,-94,8,10,7,backgroundWallMat);
-
-        // East background: solid blocks outside B Main.
-        addBackgroundMass(165,-54,17,19,8,backgroundWallMat);
-        addBackgroundMass(165,-83,17,22,8,darkWallMat);
-        addBackgroundMass(167,-105,13,15,7,backgroundWallMat);
-        addBackgroundMass(154,-94,8,10,7,darkWallMat);
-
-        // Rear site backdrops close the empty regions behind the A/B plant areas.
-        addBackgroundMass(48,-160,23,5,7,darkWallMat);
-        addBackgroundMass(148,-160,23,5,7,backgroundWallMat);
-
-        // Tall side walls frame the playable routes and replace exposed dark void edges.
-        addWall(24,-76,1.6,37,7,darkWallMat);
-        addWall(172,-76,1.6,37,7,backgroundWallMat);
-        addWall(24,-126,1.6,35,7,backgroundWallMat);
-        addWall(172,-126,1.6,35,7,darkWallMat);
+        addWall(98,-160,148,2.0,8,backgroundWallMat);
+        addWall(24,-91,2.0,138,8,backgroundWallMat);
+        addWall(172,-91,2.0,138,8,backgroundWallMat);
 
         // Outer playable boundary.
         const mapBoundaryMat=new THREE.MeshStandardMaterial({color:0x343b3d,roughness:0.98});
@@ -2064,7 +2028,7 @@
                 minimapCtx.font='bold 9px sans-serif'; minimapCtx.textAlign='center';
                 minimapCtx.fillStyle='#f5f1e7'; minimapCtx.fillText(t,mapX(x),mapY(z));
             };
-            label(98,-35,'SPAWN'); label(98,-93,'MID'); label(48,-143,'A SITE'); label(148,-143,'B SITE');
+            label(98,-31,'SPAWN'); label(98,-91,'MID'); label(47,-137,'C SITE'); label(98,-143,'B SITE'); label(150,-137,'A SITE');
 
             minimapCtx.strokeStyle='rgba(255,255,255,0.12)'; minimapCtx.lineWidth=0.5;
             for(let i=0;i<=10;i++){minimapCtx.beginPath();minimapCtx.moveTo(i*15,0);minimapCtx.lineTo(i*15,150);minimapCtx.stroke();}
