@@ -1349,18 +1349,18 @@
         const accentMat=new THREE.MeshStandardMaterial({color:0x496c70,roughness:0.85});
         const roofMat=new THREE.MeshStandardMaterial({color:0x704b3d,roughness:0.9});
 
-        // SPLIT風オリジナルマップ：左右のサイト、中央MID、細い接続路を持つ縦長の市街地。
-        // 既存作品の地形・建物配置をそのまま複製せず、戦闘の流れを参考にした独自レイアウト。
+        // 新規構築：Splitの戦術的な流れを参考にした非対称オリジナルマップ
+        // A/Bの配置、MIDからの分岐、細い接続路、複数の曲がり角を独自の形で再設計。
         const decalMatA=new THREE.MeshStandardMaterial({color:0x9b7959,roughness:1,transparent:true,opacity:0.58});
         const decalMatB=new THREE.MeshStandardMaterial({color:0x687d79,roughness:1,transparent:true,opacity:0.58});
         const marketMat=new THREE.MeshStandardMaterial({color:0x9b6845,roughness:0.9});
         const canopyMat=new THREE.MeshStandardMaterial({color:0x8e4f3f,roughness:0.9});
         const splitAccentMat=new THREE.MeshStandardMaterial({color:0x526b78,roughness:0.86});
         const splitDarkMat=new THREE.MeshStandardMaterial({color:0x343e49,roughness:0.92});
-
+        const heavenMat=new THREE.MeshStandardMaterial({color:0x596a75,roughness:0.85});
         function addGroundMark(x,z,w,d,mat) {
             const mark=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
-            mark.rotation.x=-Math.PI/2; mark.position.set(x,0.035,z);
+            mark.rotation.x=-Math.PI/2; mark.position.set(x,0.04,z);
             mark.receiveShadow=true; mark.userData.blocksShots=false; scene.add(mark); return mark;
         }
         function addStreetLamp(x,z) {
@@ -1378,99 +1378,94 @@
             for(const dx of [-1.65,1.65]) addVisualBox(x+dx,1.2,z,0.12,2.4,0.12,woodMat);
         }
 
-        // 外周の街区。細い路地と建物の角で、ルートが一直線にならないように配置。
+        // 外周の建物ブロック。中央とサイト周辺に抜け道を残す。
         addBuilding(39,-43,20,19,8,plasterMat);
         addBuilding(157,-43,20,19,8,brickMat);
-        addBuilding(39,-91,19,22,9,brickMat);
-        addBuilding(157,-91,19,22,9,plasterMat);
-        addBuilding(72,-38,17,14,7,damagedWallMat);
-        addBuilding(124,-38,17,14,7,plasterMat);
-        addBuilding(72,-145,18,15,8,brickMat);
-        addBuilding(124,-145,18,15,8,plasterMat);
+        addBuilding(36,-91,18,25,9,brickMat);
+        addBuilding(160,-91,18,25,9,plasterMat);
+        addBuilding(75,-39,18,15,7,damagedWallMat);
+        addBuilding(126,-42,17,18,8,plasterMat);
+        addBuilding(75,-146,17,17,8,brickMat);
+        addBuilding(126,-146,19,16,8,plasterMat);
 
-        // Aメイン：西側の長い路地。壁をずらして複数の曲がり角を作る。
-        addWall(29,-63,1.4,25,5,brickMat);
-        addWall(48,-70,1.4,19,5,plasterMat);
-        addWall(58,-88,15,1.2,4,stoneMat);
-        addWall(33,-111,13,1.2,4,accentMat);
-        addWall(61,-111,1.2,17,4.5,brickMat);
-        addArch(47,-119,'x',8,roofMat);
+        // 攻撃側スポーンから中央へ。中央入口を左右にずらして直線射線を切る。
+        addWall(86,-27,1.3,14,4.5,stoneMat);
+        addWall(110,-27,1.3,14,4.5,stoneMat);
+        addWall(78,-37,12,1.2,4,brickMat);
+        addWall(119,-33,10,1.2,4,plasterMat);
+        addBox(96,-45,3.2,2.4,2.2,splitDarkMat);
+        addWall(90,-53,1.2,13,4.2,accentMat);
+        addWall(107,-59,1.2,11,4.2,brickMat);
+        addWall(98,-66,12,1.2,3.8,stoneMat);
 
-        // Bメイン：東側。Aとは異なる折れ方でサイトへ接続。
-        addWall(167,-63,1.4,25,5,plasterMat);
-        addWall(148,-70,1.4,19,5,brickMat);
-        addWall(138,-88,15,1.2,4,stoneMat);
-        addWall(163,-111,13,1.2,4,accentMat);
-        addWall(135,-111,1.2,17,4.5,plasterMat);
-        addArch(149,-119,'x',8,roofMat);
+        // MID：中央広場から複数の細いルートへ分かれる。
+        addGroundMark(98,-82,23,17,decalMatB);
+        addWall(82,-76,1.2,25,5,brickMat);
+        addWall(114,-77,1.2,22,5,plasterMat);
+        addWall(91,-91,12,1.2,3.8,stoneMat);
+        addWall(107,-68,10,1.2,3.8,accentMat);
+        addBox(98,-82,3.5,2.8,3.5,splitAccentMat);
+        addBox(98,-82,4.3,0.55,4.3,roofMat);
+        addMarketStall(88,-82,1);
+        addStreetLamp(119,-91);
+        // MIDからA側へ曲がる細い通路
+        addWall(69,-76,1.2,17,4.5,brickMat);
+        addWall(61,-91,15,1.2,4,stoneMat);
+        addWall(69,-105,1.2,15,4.5,plasterMat);
+        addArch(58,-105,'x',7,roofMat);
+        // MIDからB側へ抜ける接続路
+        addWall(128,-75,1.2,18,4.5,accentMat);
+        addWall(138,-91,18,1.2,4,stoneMat);
+        addWall(130,-106,1.2,15,4.5,brickMat);
+        addWall(145,-108,12,1.2,4,plasterMat);
 
-        // MID：中央の広場を細い通路で挟み、左右に分かれる接続点にする。
-        addWall(82,-57,1.2,28,5,brickMat);
-        addWall(114,-57,1.2,28,5,plasterMat);
-        addWall(82,-91,1.2,20,5,plasterMat);
-        addWall(114,-91,1.2,20,5,brickMat);
-        addWall(91,-76,9,1.1,3.4,stoneMat);
-        addWall(105,-101,9,1.1,3.4,stoneMat);
-        addArch(98,-111,'x',9,roofMat);
-        addWall(73,-83,1.2,18,4.5,accentMat);
-        addWall(123,-83,1.2,18,4.5,accentMat);
+        // A側：Aメイン→ランプ→サイト。折れ曲がった進入路と側面の小部屋。
+        addGroundMark(48,-139,29,23,decalMatA);
+        addWall(28,-122,1.3,28,5,brickMat);
+        addWall(43,-113,1.3,15,4.5,plasterMat);
+        addWall(54,-122,14,1.2,4,stoneMat);
+        addWall(61,-137,1.2,20,4.5,brickMat);
+        addWall(47,-153,19,1.2,4.5,plasterMat);
+        addWall(29,-145,1.2,13,4,accentMat);
+        addBox(42,-135,3.2,2.1,2.5,stoneMat);
+        addBox(54,-145,3.4,2.0,2.5,roofMat);
+        addBox(58,-128,3.0,2.3,2.4,accentMat);
+        // Aヘブン風の高所バルコニー（見た目の構造）
+        addVisualBox(47,5.3,-124,14,0.45,4.2,heavenMat);
+        addVisualBox(47,6.1,-126,14,1.5,0.35,trimMat);
+        addVisualBox(40.5,6.1,-124,0.35,1.5,4.2,trimMat);
+        addVisualBox(53.5,6.1,-124,0.35,1.5,4.2,trimMat);
 
-        // Aサイト：西側の開けた設置エリアと低い遮蔽物。
-        addGroundMark(48,-139,31,24,decalMatA);
-        addWall(29,-139,1.2,24,4.5,brickMat);
-        addWall(48,-153,19,1.2,4.5,plasterMat);
-        addWall(66,-139,1.2,24,4.5,plasterMat);
-        addBox(43,-135,3.2,2.2,2.6,stoneMat);
-        addBox(55,-145,2.8,1.8,2.6,roofMat);
-        addBox(58,-130,4,2.8,2.4,accentMat);
-        addVisualBox(39,3.1,-151,0.16,6.2,0.16,metalMat);
-        addVisualBox(40.2,5.2,-151,2.3,1.1,0.12,signMat);
+        // B側：狭い入口から広がる別形状の進入路。
+        addGroundMark(149,-139,28,23,decalMatB);
+        addWall(169,-122,1.3,29,5,plasterMat);
+        addWall(155,-112,1.3,17,4.5,brickMat);
+        addWall(143,-122,13,1.2,4,stoneMat);
+        addWall(136,-138,1.2,19,4.5,accentMat);
+        addWall(149,-153,19,1.2,4.5,brickMat);
+        addWall(168,-145,1.2,13,4,plasterMat);
+        addBox(145,-134,3.2,2.1,2.5,stoneMat);
+        addBox(157,-145,3.4,2.0,2.5,accentMat);
+        addBox(139,-128,3.0,2.3,2.4,roofMat);
+        // Bヘブン風の高所バルコニー（見た目の構造）
+        addVisualBox(151,5.3,-124,13,0.45,4.2,heavenMat);
+        addVisualBox(151,6.1,-126,13,1.5,0.35,trimMat);
+        addVisualBox(145,6.1,-124,0.35,1.5,4.2,trimMat);
+        addVisualBox(157,6.1,-124,0.35,1.5,4.2,trimMat);
 
-        // Bサイト：東側。Aと同程度の広さだが、遮蔽物の向きを変える。
-        addGroundMark(148,-139,31,24,decalMatB);
-        addWall(130,-139,1.2,24,4.5,plasterMat);
-        addWall(148,-153,19,1.2,4.5,brickMat);
-        addWall(167,-139,1.2,24,4.5,brickMat);
-        addBox(143,-135,3.2,2.2,2.6,stoneMat);
-        addBox(155,-145,2.8,1.8,2.6,accentMat);
-        addBox(138,-130,4,2.8,2.4,roofMat);
-        addVisualBox(157,3.1,-151,0.16,6.2,0.16,metalMat);
-        addVisualBox(155.8,5.2,-151,2.3,1.1,0.12,signMat);
+        // ロープ塔・高所への接続点を表す構造物。
+        addWall(76,-113,3.2,3.2,7,splitDarkMat);
+        addVisualBox(76,7.4,-113,4.2,0.35,4.2,metalMat);
+        addVisualBox(76,3.4,-113,0.22,6.8,0.22,metalMat);
+        addVisualBox(76,3.4,-111.7,0.22,6.8,0.22,metalMat);
+        addWall(120,-117,3.2,3.2,7,splitDarkMat);
+        addVisualBox(120,7.4,-117,4.2,0.35,4.2,metalMat);
 
-        // 中央のランドマークと市場通り。視認性を上げつつ移動幅を確保。
-        addGroundMark(98,-88,24,18,decalMatB);
-        addMarketStall(89,-86,1);
-        addMarketStall(107,-86,-1);
-        addBox(98,-88,3.4,9,3.4,splitAccentMat);
-        addBox(98,-88,4.2,0.7,4.2,roofMat);
-        addVisualBox(98,5.0,-88,5.2,0.34,0.55,trimMat);
-        addVisualBox(98,5.6,-88,3.5,0.72,0.22,signMat);
-        addStreetLamp(78,-76);
-        addStreetLamp(118,-76);
+        // ルートごとに角度と間隔を変えた遮蔽物。
+        for(const p of [[57,-55],[72,-64],[121,-55],[133,-70],[91,-103],[107,-112],[83,-127],[116,-133],[34,-98],[164,-99]]) addBox(p[0],p[1],2.4,2.1,2.2,stoneMat);
+        for(const p of [[34,-73],[64,-83],[132,-79],[163,-75],[87,-61],[111,-96]]) addStreetLamp(p[0],p[1]);
 
-        // サイトとMIDをつなぐリンク。入口を少しずらして回り込みを作る。
-        addWall(70,-119,10,1.2,4,stoneMat);
-        addWall(126,-119,10,1.2,4,stoneMat);
-        addWall(76,-130,1.2,12,4,accentMat);
-        addWall(120,-130,1.2,12,4,accentMat);
-        addArch(98,-122,'x',8,roofMat);
-
-        // スポーン側の通路と遮蔽物。
-        addWall(87,-29,1.2,12,4.5,stoneMat);
-        addWall(109,-29,1.2,12,4.5,stoneMat);
-        addWall(78,-35,10,1.2,4,brickMat);
-        addWall(118,-35,10,1.2,4,plasterMat);
-        addBox(98,-45,2.6,2,2.6,splitDarkMat);
-
-        // 通路内の小型カバー。プレイヤーが通れる隙間を残す。
-        for(const p of [[57,-54],[68,-98],[128,-54],[139,-98],[91,-55],[105,-96],[83,-128],[113,-128]]) {
-            addBox(p[0],p[1],2.2,2.0,2.2,stoneMat);
-        }
-        for(const p of [[34,-78],[62,-78],[134,-78],[162,-78],[88,-67],[108,-67]]) {
-            addStreetLamp(p[0],p[1]);
-        }
-
-        // 外周境界は従来のプレイ範囲に合わせる。
+        // 外周境界は既存プレイ範囲に合わせる。
         const boundaryMat=new THREE.MeshStandardMaterial({color:0x373b3d,roughness:0.95});
         addBox(98,-163,154,5,2,boundaryMat);
         addBox(98,-21,154,5,2,boundaryMat);
