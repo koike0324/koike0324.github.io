@@ -1431,6 +1431,37 @@
         addWall(121,-113,3.4,3.4,6.5,metalCrateMat);
         addVisualBox(121,6.9,-113,4.4,0.35,4.4,metalMat);
 
+        // Background / dark void regions are converted into solid architectural wall masses.
+        // These blocks close off non-playable space while preserving the spawn, MID, A and B lanes.
+        const backgroundWallMat=new THREE.MeshStandardMaterial({color:0x555b58,roughness:0.98});
+        const darkWallMat=new THREE.MeshStandardMaterial({color:0x3f4949,roughness:0.96});
+        const addBackgroundMass=(x,z,w,d,h=8,mat=backgroundWallMat)=>{
+            addWall(x,z,w,d,h,mat);
+            addVisualBox(x,h+0.12,z,w+0.25,0.24,d+0.25,splitAccentMat);
+        };
+
+        // West background: solid blocks outside A Main and its approach.
+        addBackgroundMass(31,-54,17,19,8,darkWallMat);
+        addBackgroundMass(31,-83,17,22,8,backgroundWallMat);
+        addBackgroundMass(29,-105,13,15,7,darkWallMat);
+        addBackgroundMass(42,-94,8,10,7,backgroundWallMat);
+
+        // East background: solid blocks outside B Main.
+        addBackgroundMass(165,-54,17,19,8,backgroundWallMat);
+        addBackgroundMass(165,-83,17,22,8,darkWallMat);
+        addBackgroundMass(167,-105,13,15,7,backgroundWallMat);
+        addBackgroundMass(154,-94,8,10,7,darkWallMat);
+
+        // Rear site backdrops close the empty regions behind the A/B plant areas.
+        addBackgroundMass(48,-160,23,5,7,darkWallMat);
+        addBackgroundMass(148,-160,23,5,7,backgroundWallMat);
+
+        // Tall side walls frame the playable routes and replace exposed dark void edges.
+        addWall(24,-76,1.6,37,7,darkWallMat);
+        addWall(172,-76,1.6,37,7,backgroundWallMat);
+        addWall(24,-126,1.6,35,7,backgroundWallMat);
+        addWall(172,-126,1.6,35,7,darkWallMat);
+
         // Outer playable boundary.
         const mapBoundaryMat=new THREE.MeshStandardMaterial({color:0x343b3d,roughness:0.98});
         addBox(98,-162,150,5,2,mapBoundaryMat);
