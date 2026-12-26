@@ -1378,6 +1378,21 @@
         addWall(108,-77,20,1.2,4,plasterMat);
         mapCrate(98,-69,3.4,2.2,2.4,metalCrateMat);
 
+        // Dense spawn approach: staggered partitions create a winding route instead of a wide empty courtyard.
+        // Every segment uses addWall/mapCrate, so it has real movement and shot collision.
+        addWall(87,-43,17,1.4,5.2,brickMat);
+        addWall(108,-52,17,1.4,5.2,plasterMat);
+        addWall(89,-63,19,1.4,5.0,stoneMat);
+        addWall(111,-71,15,1.4,4.8,accentMat);
+        mapCrate(101,-45,3.2,2.4,2.3,metalCrateMat);
+        mapCrate(81,-55,2.8,2.8,2.5,crateMat);
+        mapCrate(117,-64,3.0,2.6,2.4,crateMat);
+        // Small side pockets and short return walls break long sightlines.
+        addWall(78,-49,1.3,10,4.4,stoneMat);
+        addWall(121,-59,1.3,12,4.4,brickMat);
+        addWall(83,-70,1.3,9,4.2,plasterMat);
+        addWall(116,-76,1.3,8,4.2,stoneMat);
+
         // MID control: a long central lane, offset cover, and separate west/east exits.
         mapGroundMark(98,-94,23,30,routeMarkMat);
         addWall(86,-91,1.2,24,4.8,brickMat);
@@ -1387,6 +1402,17 @@
         mapCrate(98,-94,3.8,2.8,2.7,crateMat);
         mapCrate(91,-119,2.8,2.4,2.1,metalCrateMat);
         mapCrate(106,-70,2.6,2.2,2.0,crateMat);
+
+        // MID is a compact sequence of rooms and angled cover, not one open rectangle.
+        addWall(92,-87,1.3,11,4.8,brickMat);
+        addWall(104,-99,1.3,12,4.8,plasterMat);
+        addWall(91,-111,13,1.3,4.2,stoneMat);
+        addWall(108,-119,12,1.3,4.2,accentMat);
+        addWall(82,-101,1.3,12,4.5,stoneMat);
+        addWall(115,-108,1.3,12,4.5,brickMat);
+        mapCrate(99,-84,3.2,2.5,2.3,crateMat);
+        mapCrate(86,-115,3.0,2.5,2.2,metalCrateMat);
+        mapCrate(111,-91,2.8,2.4,2.2,crateMat);
 
         // WEST branch to A: bends twice; the gaps form the actual playable corridor.
         addWall(73,-87,1.2,22,4.8,stoneMat);
@@ -1404,6 +1430,16 @@
         mapCrate(48,-140,4.2,3.0,2.6,crateMat);
         mapCrate(58,-151,2.8,2.5,2.1,metalCrateMat);
 
+        // A approach and plant zone: additional cubicles, short walls and staggered cover.
+        addWall(45,-108,13,1.2,4.2,plasterMat);
+        addWall(58,-119,1.2,12,4.6,brickMat);
+        addWall(43,-124,12,1.2,4.0,stoneMat);
+        addWall(54,-135,1.2,10,4.4,accentMat);
+        addWall(38,-145,10,1.2,3.8,plasterMat);
+        mapCrate(47,-116,3.0,2.6,2.2,crateMat);
+        mapCrate(61,-143,3.1,2.5,2.3,metalCrateMat);
+        addWall(72,-143,1.2,9,4.2,stoneMat);
+
         // EAST branch to B: different bends and a tighter final choke.
         addWall(123,-88,1.2,24,4.8,accentMat);
         addWall(136,-102,23,1.2,4,plasterMat);
@@ -1418,6 +1454,16 @@
         addWall(153,-128,12,1.2,3.8,brickMat);
         mapCrate(148,-141,4.2,3.0,2.6,metalCrateMat);
         mapCrate(139,-153,2.8,2.5,2.1,crateMat);
+
+        // B approach and plant zone: separate room-like pockets and layered cover.
+        addWall(139,-108,13,1.2,4.2,brickMat);
+        addWall(128,-119,1.2,12,4.6,plasterMat);
+        addWall(151,-124,12,1.2,4.0,accentMat);
+        addWall(141,-135,1.2,10,4.4,stoneMat);
+        addWall(158,-145,10,1.2,3.8,brickMat);
+        mapCrate(147,-116,3.0,2.6,2.2,metalCrateMat);
+        mapCrate(134,-143,3.1,2.5,2.3,crateMat);
+        addWall(124,-143,1.2,9,4.2,plasterMat);
 
         // Short connector routes around MID: each one is offset to avoid a single straight sightline.
         addWall(78,-119,15,1.2,3.8,plasterMat);
