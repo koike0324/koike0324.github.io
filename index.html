@@ -1349,8 +1349,8 @@
         const accentMat=new THREE.MeshStandardMaterial({color:0x496c70,roughness:0.85});
         const roofMat=new THREE.MeshStandardMaterial({color:0x704b3d,roughness:0.9});
 
-        // 新規構築：Splitの戦術的な流れを参考にした非対称オリジナルマップ
-        // A/Bの配置、MIDからの分岐、細い接続路、複数の曲がり角を独自の形で再設計。
+        // Split-inspired original layout: distinct A/B routes, a narrow MID,
+        // and two vertical connectors. This is an original tactical layout, not a 1:1 copy.
         const decalMatA=new THREE.MeshStandardMaterial({color:0x9b7959,roughness:1,transparent:true,opacity:0.58});
         const decalMatB=new THREE.MeshStandardMaterial({color:0x687d79,roughness:1,transparent:true,opacity:0.58});
         const marketMat=new THREE.MeshStandardMaterial({color:0x9b6845,roughness:0.9});
@@ -1367,105 +1367,97 @@
             const poleMat=new THREE.MeshStandardMaterial({color:0x303a3d,metalness:0.65,roughness:0.48});
             addVisualBox(x,2,z,0.18,4,0.18,poleMat);
             addVisualBox(x,4.05,z,0.85,0.18,0.42,poleMat);
-            const glow=new THREE.Mesh(new THREE.SphereGeometry(0.19,10,8),new THREE.MeshStandardMaterial({color:0xffd99a,emissive:0xffa84c,emissiveIntensity:0.8}));
-            glow.position.set(x,3.9,z); glow.userData.blocksShots=false; scene.add(glow);
         }
-        function addMarketStall(x,z,flip=1) {
+        function addMarketStall(x,z) {
             addVisualBox(x,1.05,z,3.1,1.7,1.5,marketMat);
             addVisualBox(x,2.05,z,3.9,0.16,2.25,woodMat);
             addVisualBox(x,2.48,z,4.05,0.78,2.3,canopyMat);
-            addVisualBox(x,2.49,z+flip*1.18,4.05,0.82,0.12,canopyMat);
-            for(const dx of [-1.65,1.65]) addVisualBox(x+dx,1.2,z,0.12,2.4,0.12,woodMat);
         }
 
-        // 外周の建物ブロック。中央とサイト周辺に抜け道を残す。
-        addBuilding(39,-43,20,19,8,plasterMat);
-        addBuilding(157,-43,20,19,8,brickMat);
-        addBuilding(36,-91,18,25,9,brickMat);
-        addBuilding(160,-91,18,25,9,plasterMat);
-        addBuilding(75,-39,18,15,7,damagedWallMat);
-        addBuilding(126,-42,17,18,8,plasterMat);
-        addBuilding(75,-146,17,17,8,brickMat);
-        addBuilding(126,-146,19,16,8,plasterMat);
+        // A: west side — long outer approach, two sharp turns, then a compact site.
+        addBuilding(35,-48,19,20,8,plasterMat);
+        addBuilding(39,-119,17,18,8,brickMat);
+        addBuilding(67,-145,18,14,7,damagedWallMat);
+        addGroundMark(49,-145,27,22,decalMatA);
+        addWall(25,-69,1.4,31,5,brickMat);
+        addWall(39,-78,1.2,19,4.5,plasterMat);
+        addWall(54,-91,19,1.2,4,stoneMat);
+        addWall(62,-108,1.2,25,5,brickMat);
+        addWall(48,-125,19,1.2,4.5,plasterMat);
+        addWall(31,-140,1.2,22,5,accentMat);
+        addWall(48,-158,25,1.2,4.5,stoneMat);
+        addBox(43,-104,3.2,2.1,2.5,splitDarkMat);
+        addBox(54,-137,3.4,2.2,2.6,roofMat);
+        // A upper overlook: platform and railings are visible; floor-level access remains separate.
+        addVisualBox(49,5.1,-116,13,0.45,4.2,heavenMat);
+        addVisualBox(49,6,-118,13,1.4,0.3,trimMat);
+        addVisualBox(42.8,6,-116,0.3,1.4,4.2,trimMat);
+        addVisualBox(55.2,6,-116,0.3,1.4,4.2,trimMat);
 
-        // 攻撃側スポーンから中央へ。中央入口を左右にずらして直線射線を切る。
-        addWall(86,-27,1.3,14,4.5,stoneMat);
-        addWall(110,-27,1.3,14,4.5,stoneMat);
-        addWall(78,-37,12,1.2,4,brickMat);
-        addWall(119,-33,10,1.2,4,plasterMat);
-        addBox(96,-45,3.2,2.4,2.2,splitDarkMat);
-        addWall(90,-53,1.2,13,4.2,accentMat);
-        addWall(107,-59,1.2,11,4.2,brickMat);
-        addWall(98,-66,12,1.2,3.8,stoneMat);
+        // B: east side — a different, tighter entry and a wider plant-site courtyard.
+        addBuilding(160,-48,20,19,8,brickMat);
+        addBuilding(157,-119,18,19,9,plasterMat);
+        addBuilding(128,-145,18,15,7,damagedWallMat);
+        addGroundMark(147,-145,29,23,decalMatB);
+        addWall(171,-68,1.4,31,5,plasterMat);
+        addWall(157,-78,1.2,19,4.5,brickMat);
+        addWall(143,-91,18,1.2,4,stoneMat);
+        addWall(135,-108,1.2,25,5,accentMat);
+        addWall(149,-125,18,1.2,4.5,brickMat);
+        addWall(166,-140,1.2,22,5,plasterMat);
+        addWall(149,-158,25,1.2,4.5,stoneMat);
+        addBox(153,-104,3.2,2.1,2.5,splitDarkMat);
+        addBox(142,-137,3.4,2.2,2.6,accentMat);
+        addVisualBox(148,5.1,-116,13,0.45,4.2,heavenMat);
+        addVisualBox(148,6,-118,13,1.4,0.3,trimMat);
+        addVisualBox(141.8,6,-116,0.3,1.4,4.2,trimMat);
+        addVisualBox(154.2,6,-116,0.3,1.4,4.2,trimMat);
 
-        // MID：中央広場から複数の細いルートへ分かれる。
-        addGroundMark(98,-82,23,17,decalMatB);
-        addWall(82,-76,1.2,25,5,brickMat);
-        addWall(114,-77,1.2,22,5,plasterMat);
-        addWall(91,-91,12,1.2,3.8,stoneMat);
-        addWall(107,-68,10,1.2,3.8,accentMat);
-        addBox(98,-82,3.5,2.8,3.5,splitAccentMat);
-        addBox(98,-82,4.3,0.55,4.3,roofMat);
-        addMarketStall(88,-82,1);
-        addStreetLamp(119,-91);
-        // MIDからA側へ曲がる細い通路
-        addWall(69,-76,1.2,17,4.5,brickMat);
-        addWall(61,-91,15,1.2,4,stoneMat);
-        addWall(69,-105,1.2,15,4.5,plasterMat);
-        addArch(58,-105,'x',7,roofMat);
-        // MIDからB側へ抜ける接続路
-        addWall(128,-75,1.2,18,4.5,accentMat);
-        addWall(138,-91,18,1.2,4,stoneMat);
-        addWall(130,-106,1.2,15,4.5,brickMat);
-        addWall(145,-108,12,1.2,4,plasterMat);
+        // MID: a narrow, readable central spine with offset cover and three route choices.
+        addGroundMark(98,-91,25,24,decalMatB);
+        addWall(83,-55,1.2,28,4.8,stoneMat);
+        addWall(113,-55,1.2,28,4.8,stoneMat);
+        addWall(90,-72,15,1.2,4,brickMat);
+        addWall(106,-83,15,1.2,4,plasterMat);
+        addWall(91,-99,1.2,20,4.8,accentMat);
+        addWall(106,-110,1.2,20,4.8,brickMat);
+        addBox(98,-91,4,2.8,4,splitAccentMat);
+        addBox(98,-91,5,0.55,5,roofMat);
+        addMarketStall(87,-91);
+        addStreetLamp(116,-96);
+        // MID-to-A connector bends west before reaching A.
+        addWall(75,-105,17,1.2,4,stoneMat);
+        addWall(69,-120,1.2,19,4.8,brickMat);
+        addWall(82,-132,15,1.2,4,plasterMat);
+        // MID-to-B connector bends east and opens into B's narrow entrance.
+        addWall(121,-105,17,1.2,4,stoneMat);
+        addWall(127,-120,1.2,19,4.8,accentMat);
+        addWall(114,-132,15,1.2,4,brickMat);
 
-        // A側：Aメイン→ランプ→サイト。折れ曲がった進入路と側面の小部屋。
-        addGroundMark(48,-139,29,23,decalMatA);
-        addWall(28,-122,1.3,28,5,brickMat);
-        addWall(43,-113,1.3,15,4.5,plasterMat);
-        addWall(54,-122,14,1.2,4,stoneMat);
-        addWall(61,-137,1.2,20,4.5,brickMat);
-        addWall(47,-153,19,1.2,4.5,plasterMat);
-        addWall(29,-145,1.2,13,4,accentMat);
-        addBox(42,-135,3.2,2.1,2.5,stoneMat);
-        addBox(54,-145,3.4,2.0,2.5,roofMat);
-        addBox(58,-128,3.0,2.3,2.4,accentMat);
-        // Aヘブン風の高所バルコニー（見た目の構造）
-        addVisualBox(47,5.3,-124,14,0.45,4.2,heavenMat);
-        addVisualBox(47,6.1,-126,14,1.5,0.35,trimMat);
-        addVisualBox(40.5,6.1,-124,0.35,1.5,4.2,trimMat);
-        addVisualBox(53.5,6.1,-124,0.35,1.5,4.2,trimMat);
+        // North-side spawn: two offset lanes feed into MID; avoid a single straight sightline.
+        addBuilding(69,-34,17,13,7,damagedWallMat);
+        addBuilding(127,-34,17,13,7,plasterMat);
+        addWall(86,-27,1.2,15,4.5,stoneMat);
+        addWall(110,-27,1.2,15,4.5,brickMat);
+        addWall(77,-42,17,1.2,4,plasterMat);
+        addWall(119,-42,17,1.2,4,accentMat);
+        addWall(91,-51,12,1.2,3.8,brickMat);
+        addWall(105,-60,12,1.2,3.8,stoneMat);
+        addBox(98,-47,3.2,2.2,2.4,splitDarkMat);
 
-        // B側：狭い入口から広がる別形状の進入路。
-        addGroundMark(149,-139,28,23,decalMatB);
-        addWall(169,-122,1.3,29,5,plasterMat);
-        addWall(155,-112,1.3,17,4.5,brickMat);
-        addWall(143,-122,13,1.2,4,stoneMat);
-        addWall(136,-138,1.2,19,4.5,accentMat);
-        addWall(149,-153,19,1.2,4.5,brickMat);
-        addWall(168,-145,1.2,13,4,plasterMat);
-        addBox(145,-134,3.2,2.1,2.5,stoneMat);
-        addBox(157,-145,3.4,2.0,2.5,accentMat);
-        addBox(139,-128,3.0,2.3,2.4,roofMat);
-        // Bヘブン風の高所バルコニー（見た目の構造）
-        addVisualBox(151,5.3,-124,13,0.45,4.2,heavenMat);
-        addVisualBox(151,6.1,-126,13,1.5,0.35,trimMat);
-        addVisualBox(145,6.1,-124,0.35,1.5,4.2,trimMat);
-        addVisualBox(157,6.1,-124,0.35,1.5,4.2,trimMat);
+        // Two tower-like connector landmarks, placed beside rather than inside the main lanes.
+        addWall(73,-115,3.2,3.2,7,splitDarkMat);
+        addVisualBox(73,7.4,-115,4.2,0.35,4.2,metalMat);
+        addVisualBox(73,3.4,-115,0.22,6.8,0.22,metalMat);
+        addWall(123,-115,3.2,3.2,7,splitDarkMat);
+        addVisualBox(123,7.4,-115,4.2,0.35,4.2,metalMat);
+        addVisualBox(123,3.4,-115,0.22,6.8,0.22,metalMat);
 
-        // ロープ塔・高所への接続点を表す構造物。
-        addWall(76,-113,3.2,3.2,7,splitDarkMat);
-        addVisualBox(76,7.4,-113,4.2,0.35,4.2,metalMat);
-        addVisualBox(76,3.4,-113,0.22,6.8,0.22,metalMat);
-        addVisualBox(76,3.4,-111.7,0.22,6.8,0.22,metalMat);
-        addWall(120,-117,3.2,3.2,7,splitDarkMat);
-        addVisualBox(120,7.4,-117,4.2,0.35,4.2,metalMat);
+        // Small cover pieces are staggered so each lane has distinct angles.
+        for(const p of [[58,-57],[74,-83],[121,-58],[138,-82],[88,-117],[108,-124],[34,-100],[163,-101],[48,-132],[151,-132]]) addBox(p[0],p[1],2.6,2.1,2.3,stoneMat);
+        for(const p of [[32,-83],[63,-72],[132,-72],[165,-84],[84,-64],[112,-102]]) addStreetLamp(p[0],p[1]);
 
-        // ルートごとに角度と間隔を変えた遮蔽物。
-        for(const p of [[57,-55],[72,-64],[121,-55],[133,-70],[91,-103],[107,-112],[83,-127],[116,-133],[34,-98],[164,-99]]) addBox(p[0],p[1],2.4,2.1,2.2,stoneMat);
-        for(const p of [[34,-73],[64,-83],[132,-79],[163,-75],[87,-61],[111,-96]]) addStreetLamp(p[0],p[1]);
-
-        // 外周境界は既存プレイ範囲に合わせる。
+        // Outer boundary retained to match the existing movement/collision world bounds.
         const boundaryMat=new THREE.MeshStandardMaterial({color:0x373b3d,roughness:0.95});
         addBox(98,-163,154,5,2,boundaryMat);
         addBox(98,-21,154,5,2,boundaryMat);
