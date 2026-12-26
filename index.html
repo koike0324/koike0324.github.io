@@ -1443,7 +1443,7 @@
         addWall(119,-42,17,1.2,4,accentMat);
         addWall(91,-51,12,1.2,3.8,brickMat);
         addWall(105,-60,12,1.2,3.8,stoneMat);
-        addBox(98,-47,3.2,2.2,2.4,splitDarkMat);
+        addBox(91,-47,3.2,2.2,2.4,splitDarkMat);
 
         // Two tower-like connector landmarks, placed beside rather than inside the main lanes.
         addWall(73,-115,3.2,3.2,7,splitDarkMat);
@@ -1987,8 +1987,35 @@
         const mapY = z => (DUMMY_BOUNDS.maxZ - z) * MINIMAP_SCALE + MINIMAP_OFFSET_Y;
 
         function updateMinimap() {
-            minimapCtx.fillStyle = '#2a2a2a';
+            minimapCtx.fillStyle = '#202a2b';
             minimapCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+
+            // Rebuilt layout zones and lanes: drawn from the same world coordinates as the 3D map.
+            const zone=(x,z,w,d,color,label)=>{
+                minimapCtx.fillStyle=color;
+                minimapCtx.fillRect(mapX(x-w/2),mapY(z+d/2),w*MINIMAP_SCALE,d*MINIMAP_SCALE);
+                minimapCtx.fillStyle='#f3eee5';
+                minimapCtx.font='bold 9px sans-serif';
+                minimapCtx.textAlign='center';
+                minimapCtx.fillText(label,mapX(x),mapY(z));
+            };
+            zone(49,-145,27,22,'rgba(183,112,75,0.34)','A SITE');
+            zone(98,-91,25,24,'rgba(90,145,151,0.32)','MID');
+            zone(147,-145,29,23,'rgba(183,112,75,0.34)','B SITE');
+            minimapCtx.strokeStyle='rgba(230,220,195,0.7)';
+            minimapCtx.lineWidth=3;
+            minimapCtx.beginPath();
+            minimapCtx.moveTo(mapX(98),mapY(-27));
+            minimapCtx.lineTo(mapX(98),mapY(-91));
+            minimapCtx.stroke();
+            minimapCtx.beginPath();
+            minimapCtx.moveTo(mapX(98),mapY(-91));
+            minimapCtx.lineTo(mapX(69),mapY(-120));
+            minimapCtx.lineTo(mapX(49),mapY(-145));
+            minimapCtx.moveTo(mapX(98),mapY(-91));
+            minimapCtx.lineTo(mapX(127),mapY(-120));
+            minimapCtx.lineTo(mapX(147),mapY(-145));
+            minimapCtx.stroke();
 
             minimapCtx.strokeStyle = '#444444';
             minimapCtx.lineWidth = 0.5;
@@ -2773,7 +2800,7 @@
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
         // 遮蔽物や建物の中に重ならない安全な位置を探して開始・復帰
         // 攻撃側・防衛側の開始位置。マップ両端に配置する
-        const PLAYER_TEAM_SPAWN = { x: 98, z: -30 };
+        const PLAYER_TEAM_SPAWN = { x: 98, z: -25 };
         const ENEMY_TEAM_SPAWN = { x: 98, z: -153 };
         function findCityStartPosition() {
             return { x: PLAYER_TEAM_SPAWN.x, z: PLAYER_TEAM_SPAWN.z };
@@ -2789,9 +2816,10 @@
             updatePlayerHealthUI();
             velocityY = 0;
             isGrounded = true;
-            // 敵側の右上を向く
-            yaw = -Math.PI / 2;
-            pitch = -0.35;
+            // 敵側（マップ奥・Zマイナス方向）を正面に向く。
+            // Three.jsの前方ベクトルは(-sin(yaw), 0, -cos(yaw))なのでyaw=0が-Z方向。
+            yaw = 0;
+            pitch = -0.08;
             clearInputState();
             return spawn;
         }
