@@ -3699,6 +3699,9 @@
         let playerDeathPending = false;
         let spectatorActive = false;
         let spectatorIndex = 0;
+        // 観戦FPSカメラ用：位置と向きをフレームレートに依存しない滑らかさで補間
+        const spectatorDesiredQuaternion = new THREE.Quaternion();
+        const spectatorCurrentQuaternion = new THREE.Quaternion();
         let spectatorRespawnTimer = 0;
         let spectatorIntroTimer = null;
         let playerKillCount = 0;
@@ -4849,8 +4852,7 @@
                 if (watched) {
                     const target = watched.object;
                     const base = watched.type === 'cpu' ? target.group.position : target.position;
-                    // FPS観戦：対象の頭部位置にカメラを置き、対象の正面(+Z)を直接見る。
-                    // 三人称の追尾距離や補間を使わず、対象が向きを変えた瞬間に視点も切り替える。
+                    // FPS観戦：対象の頭部位置と正面方向へ、位置・視線の両方を自然に補間する。
                     const heading = watched.type === 'cpu'
                         ? target.group.rotation.y
                         : (target.rotation ? target.rotation.y : yaw);
@@ -4860,8 +4862,14 @@
                         base.y + 1.58,
                         base.z + Math.cos(heading) * 12
                     );
-                    camera.position.copy(eyePosition);
+                    // 秒単位の指数補間なので、端末のFPSが変わっても滑らかさを保つ。
+                    const positionSmooth = 1 - Math.exp(-delta * 11);
+                    const rotationSmooth = 1 - Math.exp(-delta * 8);
+                    camera.position.lerp(eyePosition, positionSmooth);
+                    spectatorCurrentQuaternion.copy(camera.quaternion);
                     camera.lookAt(forwardPoint);
+                    spectatorDesiredQuaternion.copy(camera.quaternion);
+                    camera.quaternion.copy(spectatorCurrentQuaternion).slerp(spectatorDesiredQuaternion, rotationSmooth);
                 } else {
                     camera.position.copy(new THREE.Vector3(playerPos.x,playerPos.y+1.58,playerPos.z));
                     camera.rotation.set(0, yaw, 0, 'YXZ');
