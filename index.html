@@ -3532,12 +3532,15 @@
                     );
                     const didMove = Math.hypot(moved.x-dummy.group.position.x, moved.z-dummy.group.position.z) > 0.0001;
                     dummy.stuckTimer = didMove ? 0 : (dummy.stuckTimer || 0) + delta;
-                    if (!didMove && !chasing && dummy.stuckTimer > 0.55) {
-                        // 壁に向かい続けるのを防ぐ。遮蔽物状態も解除して別の目的地を選び直す。
+                    if (!didMove && dummy.stuckTimer > 0.55) {
+                        // 巡回中だけでなく、追跡中・遮蔽物への移動中も停止を検知して経路を作り直す。
+                        // 追跡中に壁へ押し続ける状態を残さないよう、一度だけ追跡記憶もリセットする。
                         dummy.patrolTarget = null;
                         dummy.patrolTimer = 0;
                         dummy.coverPosition = null;
                         dummy.coverHoldTimer = 0;
+                        dummy.lastKnownTarget = null;
+                        dummy.cpuNavigation = null;
                         dummy.moveDir = Math.random()*Math.PI*2;
                         dummy.stuckTimer = 0;
                     }
