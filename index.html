@@ -288,7 +288,9 @@
             font-weight:1000; letter-spacing:4px; text-shadow:0 3px 12px #000, 0 0 24px rgba(255,0,0,.55);
             pointer-events:auto;
         }
-        #spectator-controls { display:none; gap:10px; flex-wrap:wrap; justify-content:center; letter-spacing:0; }
+        #spectator-controls { display:none; gap:10px; flex-wrap:wrap; justify-content:center; letter-spacing:0; pointer-events:auto; }
+        #spectator-status { display:none; font-size:16px; letter-spacing:1px; color:#fff; text-shadow:0 2px 6px #000; }
+        #kd-hud { display:none; }
         #spectator-controls button { padding:12px 16px; border:1px solid #b7d7ec; border-radius:9px; background:#17344b; color:white; font-size:14px; font-weight:800; }
         #kd-hud { position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:100000; padding:7px 12px; border:1px solid rgba(255,255,255,.55); border-radius:9px; background:rgba(5,12,20,.82); color:#fff; font-size:12px; font-weight:900; pointer-events:none; white-space:nowrap; }
         #health-hud {
@@ -1133,8 +1135,8 @@
 
     <div id="kd-hud" aria-live="polite">K 0　D 0　K/D 0.00</div>
     <div id="you-died-overlay" role="alert" aria-live="assertive">
-        <div>YOU DIED</div>
-        <div id="spectator-status" style="font-size:16px;letter-spacing:1px;color:#fff;">観戦中</div>
+        <div id="you-died-title">YOU DIED</div>
+        <div id="spectator-status">観戦中</div>
         <div id="spectator-controls">
             <button id="spectator-prev" type="button">◀ 前のプレイヤー</button>
             <button id="spectator-next" type="button">次のプレイヤー ▶</button>
@@ -3615,6 +3617,7 @@
         let spectatorActive = false;
         let spectatorIndex = 0;
         let spectatorRespawnTimer = 0;
+        let spectatorIntroTimer = null;
         let playerKillCount = 0;
         let playerDeathCount = 0;
         const kdHud = document.getElementById('kd-hud');
@@ -3653,15 +3656,34 @@
         function enterSpectatorMode() {
             spectatorActive = true;
             spectatorIndex = 0;
-            spectatorControls.style.display = 'flex';
+            spectatorControls.style.display = 'none';
+            document.getElementById('spectator-status').style.display = 'none';
+            document.getElementById('you-died-title').style.display = 'block';
             document.getElementById('spectator-respawn').style.display = roundModeActive ? 'none' : 'inline-block';
+            kdHud.style.display = 'block';
             updateSpectatorTarget();
+            deathOverlay.style.background = 'rgba(0,0,0,.68)';
+            deathOverlay.style.pointerEvents = 'none';
             deathOverlay.style.display = 'flex';
+            if (spectatorIntroTimer) clearTimeout(spectatorIntroTimer);
+            spectatorIntroTimer = setTimeout(() => {
+                if (!spectatorActive) return;
+                document.getElementById('you-died-title').style.display = 'none';
+                document.getElementById('spectator-status').style.display = 'block';
+                spectatorControls.style.display = 'flex';
+                deathOverlay.style.background = 'transparent';
+                deathOverlay.style.pointerEvents = 'none';
+            }, 2000);
         }
         function leaveSpectatorMode() {
             spectatorActive = false;
             spectatorRespawnTimer = 0;
             spectatorControls.style.display = 'none';
+            document.getElementById('spectator-status').style.display = 'none';
+            document.getElementById('you-died-title').style.display = 'block';
+            kdHud.style.display = 'none';
+            if (spectatorIntroTimer) { clearTimeout(spectatorIntroTimer); spectatorIntroTimer = null; }
+            deathOverlay.style.background = 'rgba(0,0,0,.68)';
             deathOverlay.style.display = 'none';
             respawnPlayer();
             playerRoundAlive = true;
