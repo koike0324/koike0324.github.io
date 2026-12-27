@@ -283,11 +283,14 @@
         #pause-message { min-height:18px; margin:0 0 12px; color:#ffb4b4; font-size:13px; font-weight:700; }
         #you-died-overlay {
             position:fixed; inset:0; z-index:2147483646; display:none;
-            align-items:center; justify-content:center; background:rgba(0,0,0,.58);
-            color:#ff3434; font-size:clamp(34px,8vw,68px); font-weight:1000;
-            letter-spacing:4px; text-shadow:0 3px 12px #000, 0 0 24px rgba(255,0,0,.55);
-            pointer-events:none;
+            align-items:center; justify-content:center; flex-direction:column; gap:14px;
+            background:rgba(0,0,0,.68); color:#ff3434; font-size:clamp(34px,8vw,68px);
+            font-weight:1000; letter-spacing:4px; text-shadow:0 3px 12px #000, 0 0 24px rgba(255,0,0,.55);
+            pointer-events:auto;
         }
+        #spectator-controls { display:none; gap:10px; flex-wrap:wrap; justify-content:center; letter-spacing:0; }
+        #spectator-controls button { padding:12px 16px; border:1px solid #b7d7ec; border-radius:9px; background:#17344b; color:white; font-size:14px; font-weight:800; }
+        #kd-hud { position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:100000; padding:7px 12px; border:1px solid rgba(255,255,255,.55); border-radius:9px; background:rgba(5,12,20,.82); color:#fff; font-size:12px; font-weight:900; pointer-events:none; white-space:nowrap; }
         #health-hud {
             position: fixed;
             display: none;
@@ -1128,7 +1131,16 @@
         </div>
     </div>
 
-    <div id="you-died-overlay" role="alert" aria-live="assertive">YOU DIED</div>
+    <div id="kd-hud" aria-live="polite">K 0　D 0　K/D 0.00</div>
+    <div id="you-died-overlay" role="alert" aria-live="assertive">
+        <div>YOU DIED</div>
+        <div id="spectator-status" style="font-size:16px;letter-spacing:1px;color:#fff;">観戦中</div>
+        <div id="spectator-controls">
+            <button id="spectator-prev" type="button">◀ 前のプレイヤー</button>
+            <button id="spectator-next" type="button">次のプレイヤー ▶</button>
+            <button id="spectator-respawn" type="button">復活する</button>
+        </div>
+    </div>
 
     <div id="role-skill-notice" aria-live="polite"></div>
     <button id="role-skill-button" type="button">Q スキル</button>
@@ -2639,6 +2651,8 @@
                 showDamageIndicator(totalDamage, window.innerWidth / 2, window.innerHeight / 2 - 50);
                 if (dummy.health <= 0 && dummy.isAlive) {
                     dummy.isAlive = false;
+                    playerKillCount++;
+                    updateKDHud();
                     dummy.respawnTimer = roundModeActive ? Infinity : 3.0;
                     dummy.group.visible = false;
                 }
@@ -3552,14 +3566,7 @@
                 if (remoteAttacker && Number.isFinite(remoteAttacker.x) && Number.isFinite(remoteAttacker.z)) showDamageDirection(remoteAttacker);
                 updatePlayerHealthUI();
                 if (playerHP <= 0 && !playerDeathPending) {
-                    playerDeathPending = true;
-                    clearInputState();
-                    const deathOverlay = document.getElementById('you-died-overlay');
-                    deathOverlay.style.display = 'flex';
-                    setTimeout(() => {
-                        respawnPlayer(false);
-                        deathOverlay.style.display = 'none';
-                    }, 1400);
+                    handlePlayerRoundDeath();
                 }
             },
             setRemotePlayers: players => {
@@ -3605,6 +3612,66 @@
         let isPaused = false;
         let dummyRetaliationEnabled = true;
         let playerDeathPending = false;
+        let spectatorActive = false;
+        let spectatorIndex = 0;
+        let spectatorRespawnTimer = 0;
+        let playerKillCount = 0;
+        let playerDeathCount = 0;
+        const kdHud = document.getElementById('kd-hud');
+        const deathOverlay = document.getElementById('you-died-overlay');
+        const spectatorControls = document.getElementById('spectator-controls');
+        function updateKDHud() {
+            const ratio = playerDeathCount ? (playerKillCount / playerDeathCount).toFixed(2) : playerKillCount.toFixed(2);
+            kdHud.textContent = 'K ' + playerKillCount + '　D ' + playerDeathCount + '　K/D ' + ratio;
+        }
+        function getSpectatorTargets() {
+            const targets = dummies.filter(d => d.isAlive && d.group.visible && (!roundModeActive || d.team === playerTeam))
+                .map(d => ({ type:'cpu', object:d, label:'CPU ' + (d.aiSlot + 1) }));
+            for (const [id, avatar] of remoteAvatars) {
+                if (avatar.visible && (!roundModeActive || avatar.userData.team === playerTeam))
+                    targets.push({ type:'remote', object:avatar, label:'プレイヤー ' + id.slice(0,6) });
+            }
+            return targets;
+        }
+        function updateSpectatorTarget() {
+            const targets = getSpectatorTargets();
+            const status = document.getElementById('spectator-status');
+            if (!targets.length) {
+                status.textContent = '観戦できる味方がいません';
+                return null;
+            }
+            spectatorIndex = ((spectatorIndex % targets.length) + targets.length) % targets.length;
+            status.textContent = '観戦中：' + targets[spectatorIndex].label + '（' + (spectatorIndex+1) + '/' + targets.length + '）';
+            return targets[spectatorIndex];
+        }
+        function cycleSpectator(step) {
+            const targets = getSpectatorTargets();
+            if (!targets.length) return;
+            spectatorIndex = (spectatorIndex + step + targets.length) % targets.length;
+            updateSpectatorTarget();
+        }
+        function enterSpectatorMode() {
+            spectatorActive = true;
+            spectatorIndex = 0;
+            spectatorControls.style.display = 'flex';
+            document.getElementById('spectator-respawn').style.display = roundModeActive ? 'none' : 'inline-block';
+            updateSpectatorTarget();
+            deathOverlay.style.display = 'flex';
+        }
+        function leaveSpectatorMode() {
+            spectatorActive = false;
+            spectatorRespawnTimer = 0;
+            spectatorControls.style.display = 'none';
+            deathOverlay.style.display = 'none';
+            respawnPlayer();
+            playerRoundAlive = true;
+        }
+        document.getElementById('spectator-prev').addEventListener('click', () => cycleSpectator(-1));
+        document.getElementById('spectator-next').addEventListener('click', () => cycleSpectator(1));
+        document.getElementById('spectator-respawn').addEventListener('click', () => {
+            if (!roundModeActive) leaveSpectatorMode();
+        });
+        updateKDHud();
         let roundModeActive = false;
         let playerTeam = 'attackers';
         let playerRoundAlive = true;
@@ -3842,9 +3909,10 @@
         function resetRoundActors() {
             playerRoundAlive=true;
             playerDeathPending=false;
+            spectatorActive=false; spectatorRespawnTimer=0; spectatorControls.style.display='none';
             playerHP=MAX_PLAYER_HP;
             respawnPlayer();
-            document.getElementById('you-died-overlay').style.display='none';
+            deathOverlay.style.display='none';
             const used=[];
             const friendlyCpuCount = selectedCpuCount / 2;
             const totalRoundCpuCount = selectedCpuCount + 1;
@@ -3903,10 +3971,13 @@
             openBuyPhase();
         }
         function handlePlayerRoundDeath() {
-            if(!roundModeActive||!playerRoundAlive) return;
-            playerRoundAlive=false; playerDeathPending=true; playerHP=0;
+            if (playerDeathPending || playerHP > 0) return;
+            if (roundModeActive) playerRoundAlive=false;
+            playerDeathPending=true; playerHP=0;
+            playerDeathCount++; updateKDHud();
             updatePlayerHealthUI(); clearInputState();
-            document.getElementById('you-died-overlay').style.display='flex';
+            enterSpectatorMode();
+            spectatorRespawnTimer = roundModeActive ? 0 : 8;
         }
         function checkRoundEnd(timeExpired = false) {
             if(!roundModeActive||roundTransition||matchOver) return;
@@ -4145,7 +4216,7 @@
                         if (d.group.position.distanceTo(landing) <= 5.5) {
                             d.health -= 40;
                             d.hitFlashTimer = d.hitFlashDuration;
-                            if (d.health <= 0) { d.isAlive=false; d.respawnTimer=roundModeActive?Infinity:3; d.group.visible=false; }
+                            if (d.health <= 0) { d.isAlive=false; playerKillCount++; updateKDHud(); d.respawnTimer=roundModeActive?Infinity:3; d.group.visible=false; }
                         }
                     }
                     for (const [id, avatar] of remoteAvatars) {
@@ -4666,7 +4737,26 @@
                 updateMinimap();
                 minimapUpdateTimer = 0;
             }
-            camera.position.copy(playerPos);
+            if (spectatorActive) {
+                const watched = updateSpectatorTarget();
+                if (watched) {
+                    const target = watched.object;
+                    const base = watched.type === 'cpu' ? target.group.position : target.position;
+                    const heading = target.rotation ? target.rotation.y : 0;
+                    const desired = new THREE.Vector3(base.x + Math.sin(heading)*5, base.y + 3.0, base.z + Math.cos(heading)*5);
+                    camera.position.lerp(desired, 0.14);
+                    camera.lookAt(base.x, base.y + 1.2, base.z);
+                } else {
+                    camera.position.lerp(new THREE.Vector3(playerPos.x,playerPos.y+7,playerPos.z+8),0.08);
+                    camera.lookAt(playerPos.x,playerPos.y,playerPos.z);
+                }
+                if (!roundModeActive && spectatorRespawnTimer > 0) {
+                    spectatorRespawnTimer = Math.max(0,spectatorRespawnTimer-delta);
+                    if (spectatorRespawnTimer <= 0) leaveSpectatorMode();
+                }
+            } else {
+                camera.position.copy(playerPos);
+            }
             renderer.render(scene, camera);
         }
         animate();
