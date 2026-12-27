@@ -3215,13 +3215,21 @@
                 if (dummy.coverPosition) {
                     const coverDx = dummy.coverPosition.x - dummy.group.position.x;
                     const coverDz = dummy.coverPosition.z - dummy.group.position.z;
-                    if (Math.hypot(coverDx, coverDz) > 1.2) {
+                    const coverDistance = Math.hypot(coverDx, coverDz);
+                    dummy.coverHoldTimer = (dummy.coverHoldTimer || 0) + delta;
+                    if (coverDistance > 1.2) {
                         moveDir = Math.atan2(coverDz, coverDx);
-                        moveSpeed = 0.145;
+                        moveSpeed = 0.105;
                     } else {
+                        // 遮蔽物に着いた後も同じ場所に居続けない。短時間だけ警戒して巡回へ戻る。
                         moveSpeed = 0;
                     }
-                    if (!shouldTakeCover && dummy.health > 55) dummy.coverPosition = null;
+                    if ((!shouldTakeCover && dummy.health > 35) || dummy.coverHoldTimer > 3.5) {
+                        dummy.coverPosition = null;
+                        dummy.coverHoldTimer = 0;
+                        dummy.patrolTarget = null;
+                        dummy.patrolTimer = 0;
+                    }
                 } else if (wasRecentlyHit) {
                     // 視界外から撃たれても、撃たれた方向を基準に回避する
                     const awayX = dummy.group.position.x - reactionTarget.x;
@@ -3422,16 +3430,33 @@
                         const current = dummy.group.position;
                         const candidates = patrolPoints
                             .map((p,index)=>({p,index,d:Math.hypot(p.x-current.x,p.z-current.z)}))
-                            .filter(v=>v.d>10 && v.d<95)
+                            .filter(v=>v.d>9 && v.d<95 &&
+                                v.p.x>areaBounds.minX+2 && v.p.x<areaBounds.maxX-2 &&
+                                v.p.z>areaBounds.minZ+2 && v.p.z<areaBounds.maxZ-2 &&
+                                !checkCollision(v.p.x,v.p.z,0.8,dummy.group.position.y,dummy.group.position.y+2.2))
                             .sort((a,b)=>a.d-b.d);
                         const pool = candidates.slice(0,Math.min(5,candidates.length));
                         const pick = pool.length ? pool[(Math.floor(Math.random()*pool.length)+slot)%pool.length] : null;
                         if (pick) {
                             dummy.patrolTarget = {
-                                x: pick.p.x + (Math.random()-0.5)*5,
-                                z: pick.p.z + (Math.random()-0.5)*5
+                                x: pick.p.x + (Math.random()-0.5)*2,
+                                z: pick.p.z + (Math.random()-0.5)*2
                             };
-                            dummy.patrolTimer = 7 + Math.random()*5;
+                            dummy.patrolTimer = 12 + Math.random()*6;
+                        } else {
+                            // 訓練場など別エリアでは固定サイト座標を使わず、現在エリア内の安全地点を探す。
+                            for (let attempt=0; attempt<18; attempt++) {
+                                const rx = current.x + (Math.random()-0.5)*30;
+                                const rz = current.z + (Math.random()-0.5)*30;
+                                if (rx>areaBounds.minX+2 && rx<areaBounds.maxX-2 &&
+                                    rz>areaBounds.minZ+2 && rz<areaBounds.maxZ-2 &&
+                                    !checkCollision(rx,rz,0.8,dummy.group.position.y,dummy.group.position.y+2.2) &&
+                                    Math.hypot(rx-current.x,rz-current.z)>8) {
+                                    dummy.patrolTarget = {x:rx,z:rz};
+                                    dummy.patrolTimer = 8 + Math.random()*5;
+                                    break;
+                                }
+                            }
                         }
                     }
                     if (dummy.patrolTarget) {
@@ -3507,9 +3532,12 @@
                     );
                     const didMove = Math.hypot(moved.x-dummy.group.position.x, moved.z-dummy.group.position.z) > 0.0001;
                     dummy.stuckTimer = didMove ? 0 : (dummy.stuckTimer || 0) + delta;
-                    if (!didMove && !chasing && dummy.stuckTimer > 0.8) {
+                    if (!didMove && !chasing && dummy.stuckTimer > 0.55) {
+                        // 壁に向かい続けるのを防ぐ。遮蔽物状態も解除して別の目的地を選び直す。
                         dummy.patrolTarget = null;
                         dummy.patrolTimer = 0;
+                        dummy.coverPosition = null;
+                        dummy.coverHoldTimer = 0;
                         dummy.moveDir = Math.random()*Math.PI*2;
                         dummy.stuckTimer = 0;
                     }
