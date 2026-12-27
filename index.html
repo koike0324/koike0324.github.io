@@ -3654,6 +3654,7 @@
             spectatorActive = true;
             spectatorIndex = 0;
             spectatorControls.style.display = 'flex';
+            document.getElementById('spectator-respawn').style.display = roundModeActive ? 'none' : 'inline-block';
             updateSpectatorTarget();
             deathOverlay.style.display = 'flex';
         }
@@ -3668,7 +3669,7 @@
         document.getElementById('spectator-prev').addEventListener('click', () => cycleSpectator(-1));
         document.getElementById('spectator-next').addEventListener('click', () => cycleSpectator(1));
         document.getElementById('spectator-respawn').addEventListener('click', () => {
-            if (!roundModeActive || !matchOver) leaveSpectatorMode();
+            if (!roundModeActive) leaveSpectatorMode();
         });
         updateKDHud();
         let roundModeActive = false;
