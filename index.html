@@ -3325,16 +3325,17 @@
                     const slot = Math.abs(dummy.aiSlot || 0);
                     const laneIndex = (Math.floor(slot / 2) + (dummy.team === playerTeam ? 0 : 1)) % 3;
                     const isAttacking = dummy.team !== playerTeam;
+                    // 3サイト構成に合わせ、CPUごとにA/B/Cの担当レーンを割り当てる。
                     const tacticalRoutes = isAttacking
                         ? [
-                            { x: 55, z: -128 },  // AサイトへAメインから進入
-                            { x: 98, z: -116 },  // MIDを確保して中央から進入
-                            { x: 145, z: -128 }  // BサイトへBメインから進入
+                            { x: 150, z: -137 }, // Aサイトへ東側ルートから進入
+                            { x: 98, z: -143 },  // Bサイトへ中央ルートから進入
+                            { x: 47, z: -137 }   // Cサイトへ西側ルートから進入
                         ]
                         : [
-                            { x: 67, z: -118 },  // Aリンク側を守る
-                            { x: 98, z: -94 },   // MIDを監視する
-                            { x: 129, z: -118 }  // Bリンク側を守る
+                            { x: 137, z: -119 }, // Aリンク・A入口を守る
+                            { x: 98, z: -124 },  // B入口と中央接続を守る
+                            { x: 59, z: -119 }   // Cリンク・C入口を守る
                         ];
                     const routeTarget = tacticalRoutes[laneIndex];
                     const individualTargetX = routeTarget.x + ((slot % 2) ? 2.5 : -2.5);
@@ -3370,6 +3371,22 @@
                         dummy.wanderTimer = 0;
                     }
                     moveDir = dummy.moveDir;
+                }
+
+                // 新しい3サイトマップでは、敵を見つけても壁越しに直進しない。
+                // A/B/Cの通路をA*相当のグリッド探索で迂回し、曲がり角を通って接近する。
+                if (chasing && !dummy.coverPosition) {
+                    const chaseDistance = Math.hypot(targetX-dummy.group.position.x,targetZ-dummy.group.position.z);
+                    if (chaseDistance > 4.5) {
+                        const chaseWaypoint = getCpuNavigationWaypoint(dummy,targetX,targetZ,areaBounds,delta);
+                        const chaseDx = chaseWaypoint.x-dummy.group.position.x;
+                        const chaseDz = chaseWaypoint.z-dummy.group.position.z;
+                        if (Math.hypot(chaseDx,chaseDz) > 0.25) {
+                            moveDir = Math.atan2(chaseDz,chaseDx);
+                            moveSpeed = targetVisible ? 0.13 : 0.115;
+                            dummy.group.rotation.y = Math.atan2(chaseDx,chaseDz);
+                        }
+                    }
                 }
 
                 // CPUごとに敵の周囲の到着地点を分け、同じ直線ルートへ集中しないようにする。
