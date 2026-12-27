@@ -292,7 +292,7 @@
         #spectator-status { display:none; font-size:16px; letter-spacing:1px; color:#fff; text-shadow:0 2px 6px #000; }
         #kd-hud { display:none; }
         #spectator-controls button { padding:12px 16px; border:1px solid #b7d7ec; border-radius:9px; background:#17344b; color:white; font-size:14px; font-weight:800; }
-        #kd-hud { position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:100000; padding:7px 12px; border:1px solid rgba(255,255,255,.55); border-radius:9px; background:rgba(5,12,20,.82); color:#fff; font-size:12px; font-weight:900; pointer-events:none; white-space:nowrap; }
+        #kd-hud { position:fixed; top:50%; right:max(14px, env(safe-area-inset-right)); left:auto; transform:translateY(-50%); z-index:100000; padding:9px 12px; border:1px solid rgba(255,255,255,.65); border-radius:10px; background:rgba(5,12,20,.88); color:#fff; font-size:12px; font-weight:900; pointer-events:none; white-space:nowrap; box-shadow:0 2px 10px rgba(0,0,0,.35); }
         #health-hud {
             position: fixed;
             display: none;
@@ -3735,6 +3735,7 @@
         }
         function enterSpectatorMode() {
             spectatorActive = true;
+            document.body.dataset.spectator = 'true';
             spectatorIndex = 0;
             spectatorControls.style.display = 'none';
             document.getElementById('spectator-status').style.display = 'none';
@@ -3757,6 +3758,7 @@
         }
         function leaveSpectatorMode() {
             spectatorActive = false;
+            delete document.body.dataset.spectator;
             spectatorRespawnTimer = 0;
             spectatorControls.style.display = 'none';
             document.getElementById('spectator-status').style.display = 'none';
@@ -4844,13 +4846,16 @@
                 if (watched) {
                     const target = watched.object;
                     const base = watched.type === 'cpu' ? target.group.position : target.position;
-                    const heading = target.rotation ? target.rotation.y : 0;
-                    const desired = new THREE.Vector3(base.x + Math.sin(heading)*5, base.y + 3.0, base.z + Math.cos(heading)*5);
-                    camera.position.lerp(desired, 0.14);
-                    camera.lookAt(base.x, base.y + 1.2, base.z);
+                    // CPU/プレイヤー本人の目線位置へ移動し、本人の向いている方向をそのまま映す
+                    const heading = watched.type === 'cpu'
+                        ? target.group.rotation.y + Math.PI
+                        : (target.rotation ? target.rotation.y + Math.PI : yaw);
+                    const eyePosition = new THREE.Vector3(base.x, base.y + 1.58, base.z);
+                    camera.position.lerp(eyePosition, 0.35);
+                    camera.rotation.set(0, heading, 0, 'YXZ');
                 } else {
-                    camera.position.lerp(new THREE.Vector3(playerPos.x,playerPos.y+7,playerPos.z+8),0.08);
-                    camera.lookAt(playerPos.x,playerPos.y,playerPos.z);
+                    camera.position.lerp(new THREE.Vector3(playerPos.x,playerPos.y+1.58,playerPos.z),0.12);
+                    camera.rotation.set(0, yaw, 0, 'YXZ');
                 }
                 if (!roundModeActive && spectatorRespawnTimer > 0) {
                     spectatorRespawnTimer = Math.max(0,spectatorRespawnTimer-delta);
