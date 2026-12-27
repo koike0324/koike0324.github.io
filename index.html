@@ -4849,15 +4849,21 @@
                 if (watched) {
                     const target = watched.object;
                     const base = watched.type === 'cpu' ? target.group.position : target.position;
-                    // CPU/プレイヤー本人の目線位置へ移動し、本人の向いている方向をそのまま映す
+                    // FPS観戦：対象の頭部位置にカメラを置き、対象の正面(+Z)を直接見る。
+                    // 三人称の追尾距離や補間を使わず、対象が向きを変えた瞬間に視点も切り替える。
                     const heading = watched.type === 'cpu'
-                        ? target.group.rotation.y + Math.PI
-                        : (target.rotation ? target.rotation.y + Math.PI : yaw);
+                        ? target.group.rotation.y
+                        : (target.rotation ? target.rotation.y : yaw);
                     const eyePosition = new THREE.Vector3(base.x, base.y + 1.58, base.z);
-                    camera.position.lerp(eyePosition, 0.35);
-                    camera.rotation.set(0, heading, 0, 'YXZ');
+                    const forwardPoint = new THREE.Vector3(
+                        base.x + Math.sin(heading) * 12,
+                        base.y + 1.58,
+                        base.z + Math.cos(heading) * 12
+                    );
+                    camera.position.copy(eyePosition);
+                    camera.lookAt(forwardPoint);
                 } else {
-                    camera.position.lerp(new THREE.Vector3(playerPos.x,playerPos.y+1.58,playerPos.z),0.12);
+                    camera.position.copy(new THREE.Vector3(playerPos.x,playerPos.y+1.58,playerPos.z));
                     camera.rotation.set(0, yaw, 0, 'YXZ');
                 }
                 if (!roundModeActive && spectatorRespawnTimer > 0) {
