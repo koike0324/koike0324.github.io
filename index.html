@@ -3566,11 +3566,7 @@
                 if (remoteAttacker && Number.isFinite(remoteAttacker.x) && Number.isFinite(remoteAttacker.z)) showDamageDirection(remoteAttacker);
                 updatePlayerHealthUI();
                 if (playerHP <= 0 && !playerDeathPending) {
-                    playerDeathPending = true;
-                    playerDeathCount++; updateKDHud();
-                    clearInputState();
-                    enterSpectatorMode();
-                    spectatorRespawnTimer = roundModeActive ? 0 : 8;
+                    handlePlayerRoundDeath();
                 }
             },
             setRemotePlayers: players => {
@@ -3974,11 +3970,13 @@
             openBuyPhase();
         }
         function handlePlayerRoundDeath() {
-            if(!roundModeActive||!playerRoundAlive) return;
-            playerRoundAlive=false; playerDeathPending=true; playerHP=0;
+            if (playerDeathPending || playerHP > 0) return;
+            if (roundModeActive) playerRoundAlive=false;
+            playerDeathPending=true; playerHP=0;
             playerDeathCount++; updateKDHud();
             updatePlayerHealthUI(); clearInputState();
             enterSpectatorMode();
+            spectatorRespawnTimer = roundModeActive ? 0 : 8;
         }
         function checkRoundEnd(timeExpired = false) {
             if(!roundModeActive||roundTransition||matchOver) return;
@@ -4217,7 +4215,7 @@
                         if (d.group.position.distanceTo(landing) <= 5.5) {
                             d.health -= 40;
                             d.hitFlashTimer = d.hitFlashDuration;
-                            if (d.health <= 0) { d.isAlive=false; d.respawnTimer=roundModeActive?Infinity:3; d.group.visible=false; }
+                            if (d.health <= 0) { d.isAlive=false; playerKillCount++; updateKDHud(); d.respawnTimer=roundModeActive?Infinity:3; d.group.visible=false; }
                         }
                     }
                     for (const [id, avatar] of remoteAvatars) {
