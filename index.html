@@ -3903,13 +3903,13 @@
             bombHud.style.display='block';
             if(bombPlanted){
                 bombHud.textContent='爆弾設置済み：爆発まで '+Math.max(0,Math.ceil(bombFuseRemaining))+'秒';
-                bombInteractButton.textContent=playerTeam==='defenders'?'爆弾を解除（G）':'設置済み';
+                bombInteractButton.textContent=playerTeam==='defenders'?'爆弾を解除（H）':'設置済み';
                 bombInteractButton.style.display=playerTeam==='defenders'&&!bombResolved?'block':'none';
             }else if(playerTeam==='attackers'){
                 const site=nearestBombSite();
                 const close=site&&site.distance<=7;
-                bombHud.textContent=close?'設置地点 '+site.site.name+'：Gキー／ボタンで設置':'A・B・Cの設置地点へ向かおう';
-                bombInteractButton.textContent='爆弾を設置（G）';
+                bombHud.textContent=close?'設置地点 '+site.site.name+'：Hキー／ボタンで設置':'A・B・Cの設置地点へ向かおう';
+                bombInteractButton.textContent='爆弾を設置（H）';
                 bombInteractButton.style.display='block';
                 bombInteractButton.disabled=!close||bombActionBusy;
             }else{
@@ -3963,7 +3963,7 @@
         }
         bombInteractButton.addEventListener('click',triggerBombInteraction);
         document.addEventListener('keydown',e=>{
-            if(e.code==='KeyG'&&!e.repeat&&!e.isComposing&&!/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||'')){
+            if(e.code==='KeyH'&&!e.repeat&&!e.isComposing&&!/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||'')){
                 e.preventDefault();triggerBombInteraction();
             }
         });
