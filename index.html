@@ -4880,8 +4880,7 @@
                 loadingOverlay.classList.add('active');
                 document.body.style.overflow = 'hidden';
                 window.setTimeout(() => {
-                    loadingOverlay.classList.remove('active');
-                    document.body.style.overflow = '';
+                    // Keep the loading layer visible while the real start sequence runs.
                     startControl.disabled = false;
                     startLoadingBypass = true;
                     startControl.click();
@@ -4954,6 +4953,9 @@
             roleSkillButton.style.display = 'block';
             pauseOpenButton.style.display = 'block';
             document.getElementById('start-screen').style.display = 'none';
+            // Hide loading only after the game has actually entered its started state.
+            loadingOverlay.classList.remove('active');
+            document.body.style.overflow = '';
             if (selectedControlMode === 'pc' && document.body.requestPointerLock) {
                 renderer.domElement.focus?.();
                 document.body.requestPointerLock();
