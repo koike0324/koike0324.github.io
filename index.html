@@ -4037,7 +4037,7 @@
             if (!trainingMode) credits -= price;
             // 2つ所持中に購入した場合は、現在装備中の武器を落として新しい武器に入れ替える
             if (ownedWeapons.size >= MAX_OWNED_WEAPONS) {
-                dropWeaponAt(currentWeapon, playerPos.x + 0.9, playerPos.z + 0.5);
+                dropWeaponAt(currentWeapon, playerPos.x + 1.8, playerPos.z + 1.2, true);
                 ownedWeapons.delete(currentWeapon);
             }
             ownedWeapons.add(id); ammoByWeapon[id] = weapons[id].maxAmmo;
