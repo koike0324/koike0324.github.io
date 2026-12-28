@@ -2613,7 +2613,7 @@
             const rifleHeadOriginalScales = rifleHeadMeshes.map(mesh => mesh.scale.clone());
 
             const isShotgun = currentWeapon === 'shotgun';
-            const pelletCount = isShotgun ? 4 : 1;
+            const pelletCount = isShotgun ? 6 : 1;
             const cameraOrigin = camera.getWorldPosition(new THREE.Vector3());
             const spread = (isAiming ? weapon.aimSpread : weapon.spreadAngle) * (isShotgun ? 1.6 : 1);
             const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -2732,13 +2732,13 @@
             if(isShotgun){
                 for(const [dummy,hits] of shotgunDummyHits){
                     const headHits=shotgunDummyHeadHits.get(dummy)||0;
-                    const damage=headHits===4?dummy.maxHealth:Math.max(21,Math.round(weapon.damage*hits/4));
+                    const damage=headHits===6?dummy.maxHealth:Math.max(21,Math.round(weapon.damage*hits/4));
                     dummy.health=Math.max(0,dummy.health-damage);dummy.hitFlashTimer=dummy.hitFlashDuration;
                     dummy.reactionTimer=3.2;dummy.reactionSource={x:playerPos.x,z:playerPos.z};
                     dummy.lastKnownTarget={x:playerPos.x,z:playerPos.z};dummy.targetMemoryTimer=3.2;dummy.searchElapsed=0;
                     if(Math.random()<0.65)dummy.strafeDirection*=-1;damagedDummies.set(dummy,damage);
                 }
-                for(const [targetId,hits] of shotgunPlayerHits){const headHits=shotgunPlayerHeadHits.get(targetId)||0;damagedPlayers.set(targetId,headHits===4?100:Math.max(21,Math.round(weapon.damage*hits/4)));}
+                for(const [targetId,hits] of shotgunPlayerHits){const headHits=shotgunPlayerHeadHits.get(targetId)||0;damagedPlayers.set(targetId,headHits===6?100:Math.max(21,Math.round(weapon.damage*hits/4)));}
             }
             if (trainingMode && targetHit) trainingHits++;
             if (trainingMode) {
