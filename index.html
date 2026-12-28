@@ -4293,7 +4293,7 @@
             if(roundWon)playerMatchScore++;else opponentMatchScore++;
             roundTransition=true;clearInputState();
             roundBanner.textContent=message+'\n'+(roundWon?'ROUND WIN！':'ROUND LOST')+'  +'+(roundWon?3000:1900)+' credits';
-            matchOver=playerMatchScore>=5||opponentMatchScore>=5||roundNumber>=10;
+            matchOver=playerMatchScore>=6||opponentMatchScore>=6;
             updateRoundHud();updateAliveHud();roundBanner.style.display='block';
             if(matchOver){
                 roundBanner.textContent+=(playerMatchScore===opponentMatchScore?'\nMATCH DRAW':playerMatchScore>opponentMatchScore?'\nMATCH VICTORY！':'\nMATCH DEFEAT')+'\nあなた '+playerMatchScore+' - '+opponentMatchScore+' CPU';
@@ -4351,7 +4351,7 @@
             if(roundWon) playerMatchScore++; else opponentMatchScore++;
             roundTransition=true; clearInputState();
             roundBanner.textContent=(roundWon?'ROUND WIN！':'ROUND LOST')+'\n+'+(roundWon?3000:1900)+' credits';
-            matchOver = playerMatchScore >= 5 || opponentMatchScore >= 5 || roundNumber >= 10;
+            matchOver = playerMatchScore >= 6 || opponentMatchScore >= 6;
             updateRoundHud();
             updateAliveHud();
             roundBanner.style.display='block';
@@ -4793,7 +4793,7 @@
                 });
                 cpuCountSetting.hidden = selectedCombatMode !== 'tdm';
                 document.getElementById('combat-mode-status').textContent = selectedCombatMode === 'bomb'
-                    ? '攻撃側はA・B・Cのいずれかに爆弾を設置。防衛側は解除しよう！'
+                    ? '6ラウンド先取で勝利。5ラウンド終了後に攻守交代。'
                     : 'チームデスマッチ：10ラウンド制、先に5勝で勝利。5ラウンド終了後に攻守交代';
             });
         });
