@@ -1630,8 +1630,8 @@
         }
 
         const weapons = {
-            pistol:  { maxAmmo: 12, reloadTime: 1.05, damage: 15, fireRate: 0.28, spreadAngle: 0.012, aimSpread: 0.006, range: 55, isAutomatic: true },
-            rifle:   { maxAmmo: 30, reloadTime: 1.55, damage: 9, fireRate: 0.12, spreadAngle: 0.018, aimSpread: 0.009, range: 85, isAutomatic: true },
+            pistol:  { maxAmmo: 12, reloadTime: 1.05, damage: 15, fireRate: 0.28, spreadAngle: 0.012, aimSpread: 0.006, range: 32, isAutomatic: true },
+            rifle:   { maxAmmo: 30, reloadTime: 1.55, damage: 9, fireRate: 0.12, spreadAngle: 0.018, aimSpread: 0.009, range: 48, isAutomatic: true },
             sniper:  { maxAmmo: 5, reloadTime: 2.15, damage: 56, fireRate: 1.15, spreadAngle: 0.003, aimSpread: 0.0005, range: 180, isAutomatic: false },
             shotgun: { maxAmmo: 6, reloadTime: 1.8, damage: 29, fireRate: 0.72, spreadAngle: 0.028, aimSpread: 0.018, range: 24, isAutomatic: false }
         };
@@ -1852,6 +1852,32 @@
         const MAX_OWNED_WEAPONS = 2;
         const ARMOR_PRICE = 1000;
         const droppedWeaponPickups = [];
+        let nearbyDroppedWeapon = null;
+        const droppedWeaponPickupButton = document.createElement('button');
+        droppedWeaponPickupButton.id = 'dropped-weapon-pickup-button';
+        droppedWeaponPickupButton.textContent = '武器を拾う';
+        droppedWeaponPickupButton.style.cssText = 'display:none;position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100100;padding:13px 24px;border:2px solid #fff;border-radius:12px;background:#d5a72d;color:#111;font-size:16px;font-weight:900;box-shadow:0 3px 12px #0009;touch-action:manipulation;';
+        document.body.appendChild(droppedWeaponPickupButton);
+        function removeDroppedWeapon(item){
+            scene.remove(item.mesh);item.mesh.geometry.dispose();item.mesh.material.dispose();
+            const index=droppedWeaponPickups.indexOf(item);if(index>=0)droppedWeaponPickups.splice(index,1);
+        }
+        function clearDroppedWeaponPickups(){
+            for(const item of [...droppedWeaponPickups])removeDroppedWeapon(item);
+            nearbyDroppedWeapon=null;droppedWeaponPickupButton.style.display='none';
+        }
+        function pickupDroppedWeapon(item){
+            if(!item||!droppedWeaponPickups.includes(item)||ownedWeapons.has(item.id))return;
+            if(ownedWeapons.size>=MAX_OWNED_WEAPONS){
+                dropWeaponAt(currentWeapon,playerPos.x+1.8,playerPos.z+1.2,true);
+                ownedWeapons.delete(currentWeapon);
+            }
+            ownedWeapons.add(item.id);ammoByWeapon[item.id]=weapons[item.id].maxAmmo;
+            equipWeapon(item.id);removeDroppedWeapon(item);
+            nearbyDroppedWeapon=null;droppedWeaponPickupButton.style.display='none';
+            showRoleSkillNotice(WEAPON_NAMES[item.id]+'を拾った！');
+        }
+        droppedWeaponPickupButton.addEventListener('click',()=>pickupDroppedWeapon(nearbyDroppedWeapon));
         function dropWeaponAt(id, x, z, lockUntilPlayerLeaves = false) {
             if (!weapons[id]) return;
             const mesh = new THREE.Mesh(
@@ -1869,25 +1895,17 @@
             ownedWeapons = new Set();
         }
         function updateDroppedWeaponPickups() {
-            const now = performance.now();
-            for (let i=droppedWeaponPickups.length-1;i>=0;i--) {
-                const item=droppedWeaponPickups[i];
-                item.mesh.rotation.y += 0.008;
-                const near=Math.hypot(item.mesh.position.x-playerPos.x,item.mesh.position.z-playerPos.z)<2.2;
-                if (now>item.expires) {
-                    scene.remove(item.mesh); item.mesh.geometry.dispose(); item.mesh.material.dispose(); droppedWeaponPickups.splice(i,1);
-                } else if (!near) { item.lockUntilPlayerLeaves = false; } else if (near && !item.lockUntilPlayerLeaves && !ownedWeapons.has(item.id)) {
-                    // 2つ所持している場合は、現在装備中の武器をその場に落として入れ替える
-                    if (ownedWeapons.size >= MAX_OWNED_WEAPONS) {
-                        dropWeaponAt(currentWeapon, playerPos.x + 1.8, playerPos.z + 1.2, true);
-                        ownedWeapons.delete(currentWeapon);
-                    }
-                    ownedWeapons.add(item.id); ammoByWeapon[item.id]=weapons[item.id].maxAmmo;
-                    equipWeapon(item.id);
-                    scene.remove(item.mesh); item.mesh.geometry.dispose(); item.mesh.material.dispose(); droppedWeaponPickups.splice(i,1);
-                    showRoleSkillNotice(WEAPON_NAMES[item.id]+'を拾った！');
-                }
+            const now=performance.now();let nearest=null;let nearestDistance=2.5;
+            for(const item of [...droppedWeaponPickups]){
+                item.mesh.rotation.y+=0.008;
+                const distance=Math.hypot(item.mesh.position.x-playerPos.x,item.mesh.position.z-playerPos.z);
+                if(now>item.expires){removeDroppedWeapon(item);continue;}
+                if(!item.lockUntilPlayerLeaves&&distance<nearestDistance&&!ownedWeapons.has(item.id)){nearest=item;nearestDistance=distance;}
+                if(distance>=2.5)item.lockUntilPlayerLeaves=false;
             }
+            nearbyDroppedWeapon=nearest;
+            if(nearest){droppedWeaponPickupButton.textContent='拾う：'+WEAPON_NAMES[nearest.id];droppedWeaponPickupButton.style.display='block';}
+            else droppedWeaponPickupButton.style.display='none';
         }
         let isAiming = false;
         const adsButton = document.getElementById('ads-button');
@@ -2595,7 +2613,7 @@
             const rifleHeadOriginalScales = rifleHeadMeshes.map(mesh => mesh.scale.clone());
 
             const isShotgun = currentWeapon === 'shotgun';
-            const pelletCount = isShotgun ? 7 : 1;
+            const pelletCount = isShotgun ? 4 : 1;
             const cameraOrigin = camera.getWorldPosition(new THREE.Vector3());
             const spread = (isAiming ? weapon.aimSpread : weapon.spreadAngle) * (isShotgun ? 1.6 : 1);
             const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -2603,6 +2621,10 @@
             const pelletDamage = isShotgun ? Math.max(1, Math.round(weapon.damage / pelletCount)) : weapon.damage;
             const damagedDummies = new Map();
             const damagedPlayers = new Map();
+            const shotgunDummyHits = new Map();
+            const shotgunDummyHeadHits = new Map();
+            const shotgunPlayerHits = new Map();
+            const shotgunPlayerHeadHits = new Map();
             let targetHit = false;
 
             for (let pellet = 0; pellet < pelletCount; pellet++) {
@@ -2657,6 +2679,7 @@
                 const isHeadshotWeapon = currentWeapon === 'pistol' || currentWeapon === 'sniper' || currentWeapon === 'rifle' || currentWeapon === 'shotgun';
                 const isHeadshot = hit.object.userData.isHead === true;
                 if (remotePlayerId) {
+                    if(isShotgun){shotgunPlayerHits.set(remotePlayerId,(shotgunPlayerHits.get(remotePlayerId)||0)+1);if(isHeadshot)shotgunPlayerHeadHits.set(remotePlayerId,(shotgunPlayerHeadHits.get(remotePlayerId)||0)+1);continue;}
                     let remoteDamage = isHeadshotWeapon && isHeadshot ? 100 : pelletDamage;
                     if (isShotgun && !isHeadshot && hit.distance > 10) {
                         remoteDamage = Math.max(1, Math.round(pelletDamage * (1 - (hit.distance - 10) / 18)));
@@ -2686,6 +2709,7 @@
                 );
                 if (!dummy) continue;
 
+                if(isShotgun){shotgunDummyHits.set(dummy,(shotgunDummyHits.get(dummy)||0)+1);if(isHeadshot)shotgunDummyHeadHits.set(dummy,(shotgunDummyHeadHits.get(dummy)||0)+1);continue;}
                 let actualDamage = isHeadshotWeapon && isHeadshot
                     ? (currentWeapon === 'rifle' ? 100 : dummy.maxHealth)
                     : pelletDamage;
@@ -2705,6 +2729,17 @@
                 damagedDummies.set(dummy, (damagedDummies.get(dummy) || 0) + actualDamage);
             }
 
+            if(isShotgun){
+                for(const [dummy,hits] of shotgunDummyHits){
+                    const headHits=shotgunDummyHeadHits.get(dummy)||0;
+                    const damage=headHits===4?dummy.maxHealth:Math.max(21,Math.round(weapon.damage*hits/4));
+                    dummy.health=Math.max(0,dummy.health-damage);dummy.hitFlashTimer=dummy.hitFlashDuration;
+                    dummy.reactionTimer=3.2;dummy.reactionSource={x:playerPos.x,z:playerPos.z};
+                    dummy.lastKnownTarget={x:playerPos.x,z:playerPos.z};dummy.targetMemoryTimer=3.2;dummy.searchElapsed=0;
+                    if(Math.random()<0.65)dummy.strafeDirection*=-1;damagedDummies.set(dummy,damage);
+                }
+                for(const [targetId,hits] of shotgunPlayerHits){const headHits=shotgunPlayerHeadHits.get(targetId)||0;damagedPlayers.set(targetId,headHits===4?100:Math.max(21,Math.round(weapon.damage*hits/4)));}
+            }
             if (trainingMode && targetHit) trainingHits++;
             if (trainingMode) {
                 const accuracy = trainingShots ? Math.round(trainingHits / trainingShots * 100) : 0;
@@ -2891,18 +2926,16 @@
         function findCityStartPosition() {
             return { x: PLAYER_TEAM_SPAWN.x, z: PLAYER_TEAM_SPAWN.z };
         }
-        function respawnPlayer() {
-            const spawn = findCityStartPosition();
+        function respawnPlayer(preserveInventory = false) {
+            const spawn = roundModeActive ? (playerTeam==='attackers'?PLAYER_TEAM_SPAWN:ENEMY_TEAM_SPAWN) : findCityStartPosition();
             playerEyeHeight = STANDING_EYE_HEIGHT;
             crouchInputHeld = false;
             playerPos.set(spawn.x, getGroundHeightAt(spawn.x,spawn.z) + STANDING_EYE_HEIGHT, spawn.z);
             playerHP = MAX_PLAYER_HP;
             playerArmor = 0;
-            ownedWeapons = new Set(['pistol']);
-            currentWeapon = 'pistol';
-            ammo = weapons.pistol.maxAmmo;
-            ammoByWeapon.pistol = weapons.pistol.maxAmmo;
-            createGunModel('pistol');
+            if(!preserveInventory){ownedWeapons = new Set(['pistol']);currentWeapon = 'pistol';ammo = weapons.pistol.maxAmmo;ammoByWeapon.pistol = weapons.pistol.maxAmmo;}
+            else {if(!ownedWeapons.size)ownedWeapons=new Set(['pistol']);if(!ownedWeapons.has(currentWeapon))currentWeapon=[...ownedWeapons][0];ammo=ammoByWeapon[currentWeapon]??weapons[currentWeapon].maxAmmo;}
+            createGunModel(currentWeapon);
             playerDeathPending = false;
             updatePlayerHealthUI();
             velocityY = 0;
@@ -4255,11 +4288,12 @@
             }
         }
         function resetRoundActors() {
+            assignRoundTeams();
             playerRoundAlive=true;
             playerDeathPending=false;
             spectatorActive=false; spectatorRespawnTimer=0; spectatorControls.style.display='none';
             playerHP=MAX_PLAYER_HP;
-            respawnPlayer();
+            respawnPlayer(true);
             deathOverlay.style.display='none';
             const used=[];
             const friendlyCpuCount = selectedCpuCount / 2;
@@ -4327,7 +4361,7 @@
             if (roundModeActive) playerRoundAlive=false;
             if(bombModeActive&&bombCarrier==='player')dropBombAt(playerPos.x,playerPos.z);
             playerDeathPending=true; playerHP=0;
-            dropPlayerWeapons();
+            if(!roundModeActive)dropPlayerWeapons();
             playerDeathCount++; updateKDHud();
             updatePlayerHealthUI(); clearInputState();
             enterSpectatorMode();
@@ -4336,6 +4370,7 @@
 
         function finishBombRound(winner,message){
             if(!roundModeActive||roundTransition||matchOver)return;
+            clearDroppedWeaponPickups();
             bombResolved=true;bombPlanted=false;bombActionBusy=false;removeBombDevice();
             const roundWon=winner===playerTeam;
             credits+=roundWon?3000:1900;
@@ -4353,7 +4388,7 @@
                 if(!roundModeActive||matchOver)return;
                 roundBanner.style.display='none';
                 if(roundNumber===5)playerTeam=oppositeTeam(playerTeam);
-                roundNumber++;resetRoundActors();openBuyPhase();
+                roundNumber++;assignRoundTeams();updateRoundHud();resetRoundActors();openBuyPhase();
             },2400);
         }
         function endRoundMatchToTitle(){
@@ -4395,6 +4430,7 @@
             } else {
                 winner = friendlyAlive > enemyAlive ? playerTeam : oppositeTeam(playerTeam);
             }
+            clearDroppedWeaponPickups();
             const roundWon = winner === playerTeam;
             credits += roundWon ? 3000 : 1900;
             if(winner==='attackers') attackScore++; else defenseScore++;
@@ -4426,7 +4462,7 @@
                 if(!roundModeActive||matchOver) return;
                 roundBanner.style.display='none';
                 if(roundNumber===5) playerTeam=oppositeTeam(playerTeam);
-                roundNumber++;
+                roundNumber++;assignRoundTeams();updateRoundHud();
                 resetRoundActors();
                 openBuyPhase();
             },2400);
