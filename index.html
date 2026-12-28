@@ -1840,7 +1840,12 @@
                 const near=Math.hypot(item.mesh.position.x-playerPos.x,item.mesh.position.z-playerPos.z)<2.2;
                 if (now>item.expires) {
                     scene.remove(item.mesh); item.mesh.geometry.dispose(); item.mesh.material.dispose(); droppedWeaponPickups.splice(i,1);
-                } else if (near && ownedWeapons.size<MAX_OWNED_WEAPONS && !ownedWeapons.has(item.id)) {
+                } else if (near && !ownedWeapons.has(item.id)) {
+                    // 2つ所持している場合は、現在装備中の武器をその場に落として入れ替える
+                    if (ownedWeapons.size >= MAX_OWNED_WEAPONS) {
+                        dropWeaponAt(currentWeapon, playerPos.x + 0.9, playerPos.z + 0.5);
+                        ownedWeapons.delete(currentWeapon);
+                    }
                     ownedWeapons.add(item.id); ammoByWeapon[item.id]=weapons[item.id].maxAmmo;
                     equipWeapon(item.id);
                     scene.remove(item.mesh); item.mesh.geometry.dispose(); item.mesh.material.dispose(); droppedWeaponPickups.splice(i,1);
@@ -3883,16 +3888,13 @@
         }
         function purchaseWeapon(id) {
             if (!buyPhaseActive || ownedWeapons.has(id)) return;
-            if (ownedWeapons.size >= MAX_OWNED_WEAPONS) {
-                document.getElementById('buy-status').textContent = '武器は最大2つまで。先に落としてね。';
-                return;
-            }
             const price = WEAPON_PRICES[id];
             if (credits < price) { document.getElementById('buy-status').textContent = 'お金が足りません'; return; }
             if (!trainingMode) credits -= price;
+            // 2つ所持中に購入した場合は、現在装備中の武器を落として新しい武器に入れ替える
             if (ownedWeapons.size >= MAX_OWNED_WEAPONS) {
-                document.getElementById('buy-status').textContent = '武器は最大2つまでです';
-                return;
+                dropWeaponAt(currentWeapon, playerPos.x + 0.9, playerPos.z + 0.5);
+                ownedWeapons.delete(currentWeapon);
             }
             ownedWeapons.add(id); ammoByWeapon[id] = weapons[id].maxAmmo;
             equipWeapon(id);
