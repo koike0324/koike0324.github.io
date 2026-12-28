@@ -2135,13 +2135,26 @@
             }
             if (e.key.toLowerCase() === 'e') {
                 e.preventDefault();
-                swapWeapon();
+                swapWeapon(1);
+            }
+            if (e.code === 'Digit1' || e.code === 'Digit2') {
+                const slots = [...ownedWeapons];
+                const slotIndex = Number(e.code.slice(-1)) - 1;
+                if (slots[slotIndex]) {
+                    e.preventDefault();
+                    equipWeapon(slots[slotIndex]);
+                }
             }
             if (e.key.toLowerCase() === 'f') {
                 e.preventDefault();
                 useHealingStation();
             }
         });
+        window.addEventListener('wheel', e => {
+            if (selectedControlMode !== 'pc' || !gameStarted || isPaused || buyPhaseActive) return;
+            e.preventDefault();
+            swapWeapon(e.deltaY >= 0 ? 1 : -1);
+        }, { passive: false });
         window.addEventListener('keyup', e => {
             keys[e.key.toLowerCase()] = false;
             if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') endCrouchInput();
@@ -2679,13 +2692,30 @@
             document.getElementById('weapon-display').innerText = WEAPON_NAMES[currentWeapon].toUpperCase();
             document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
             createGunModel(currentWeapon); setAiming(false);
+            updateWeaponSwapButton();
             return true;
         }
-        function swapWeapon() {
+        function updateWeaponSwapButton() {
+            const button = document.getElementById('weapon-swap-button');
+            if (!button) return;
+            const list = [...ownedWeapons];
+            button.disabled = list.length < 2;
+            button.style.opacity = list.length < 2 ? '0.4' : '1';
+            button.title = list.length < 2
+                ? '武器を2つ持つと切り替えできます'
+                : '所持武器を切り替え（' + list.map(id => WEAPON_NAMES[id]).join(' / ') + '）';
+        }
+        function swapWeapon(direction = 1) {
             const weaponList = [...ownedWeapons];
-            if (weaponList.length < 2) return;
-            const currentIndex = weaponList.indexOf(currentWeapon);
-            equipWeapon(weaponList[(currentIndex + 1) % weaponList.length]);
+            if (weaponList.length < 2) {
+                updateWeaponSwapButton();
+                return false;
+            }
+            const currentIndex = Math.max(0, weaponList.indexOf(currentWeapon));
+            const nextIndex = (currentIndex + direction + weaponList.length) % weaponList.length;
+            const changed = equipWeapon(weaponList[nextIndex]);
+            updateWeaponSwapButton();
+            return changed;
         }
 
         function startReload() {
@@ -2756,8 +2786,9 @@
         weaponSwapButton.addEventListener('pointerdown', e => {
             e.preventDefault();
             try { weaponSwapButton.setPointerCapture(e.pointerId); } catch (_) {}
-            swapWeapon();
+            swapWeapon(1);
         });
+        updateWeaponSwapButton();
         const reloadButton = document.getElementById('reload-button');
         reloadButton.addEventListener('pointerdown', e => {
             e.preventDefault();
