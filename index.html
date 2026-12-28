@@ -311,8 +311,6 @@
         }
         #health-label-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-size:12px; font-weight:800; letter-spacing:1px; }
         #health-value { font-size:13px; font-variant-numeric:tabular-nums; }
-        #health-bar-bg { height:11px; overflow:hidden; border-radius:8px; background:rgba(0,0,0,.65); border:1px solid rgba(255,255,255,.22); }
-        #health-bar-fill { width:100%; height:100%; border-radius:8px; background:linear-gradient(90deg,#22c55e,#84cc16); transition:width .18s ease,background .18s ease; }
         @media (max-width:700px) {
             #health-hud { bottom: max(18px, env(safe-area-inset-bottom)); width:min(260px,44vw); min-width:190px; padding:9px 12px 10px; }
             #health-label-row { margin-bottom:4px; font-size:10px; }
@@ -1116,6 +1114,7 @@
                 <button class="buy-weapon" id="buy-role-skill" type="button">専用スキルを購入 <span>1500 credits</span></button>
                 <button class="buy-weapon" id="buy-smoke" type="button">スモーク <span>300 credits</span></button>
                 <button class="buy-weapon" id="buy-grenade" type="button">グレネード <span>500 credits</span></button>
+                <button class="buy-weapon" id="buy-armor" type="button">アーマー（最大50） <span>1,000 credits</span></button>
             </div>
             <p id="buy-status" aria-live="polite">ピストルは初期装備です</p>
             <p id="buy-countdown">購入時間：20秒</p>
@@ -1190,8 +1189,8 @@
     <div id="round-hud" aria-live="polite"></div>
     <div id="round-banner" aria-live="assertive"></div>
     <div id="health-hud" role="status" aria-label="プレイヤー体力">
-            <div id="health-label-row"><span>HP</span><span id="health-value">100 / 100</span></div>
-            <div id="health-bar-bg"><div id="health-bar-fill"></div></div>
+            <div id="health-label-row"><span>HP</span><span id="health-value">100</span></div>
+            <div id="armor-value" style="margin-top:4px;font-size:12px;color:#79cfff;">ARMOR 0 / 50</div>
         </div>
     
     <script>
@@ -1814,6 +1813,41 @@
         let currentWeapon = 'pistol';
         let ammo = weapons[currentWeapon].maxAmmo;
         const ammoByWeapon = Object.fromEntries(Object.entries(weapons).map(([id, data]) => [id, data.maxAmmo]));
+        const MAX_OWNED_WEAPONS = 2;
+        const ARMOR_PRICE = 1000;
+        const droppedWeaponPickups = [];
+        function dropWeaponAt(id, x, z) {
+            if (!weapons[id]) return;
+            const mesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.85, 0.18, 0.28),
+                new THREE.MeshStandardMaterial({color:0xd5b85c, emissive:0x49320a, metalness:0.55, roughness:0.45})
+            );
+            mesh.position.set(x, getGroundHeightAt(x,z) + 0.35, z);
+            mesh.rotation.y = Math.random() * Math.PI * 2;
+            mesh.userData.weaponId = id;
+            scene.add(mesh);
+            droppedWeaponPickups.push({mesh, id, expires:performance.now()+45000});
+        }
+        function dropPlayerWeapons() {
+            for (const id of [...ownedWeapons]) dropWeaponAt(id, playerPos.x + (Math.random()-.5)*1.4, playerPos.z + (Math.random()-.5)*1.4);
+            ownedWeapons = new Set();
+        }
+        function updateDroppedWeaponPickups() {
+            const now = performance.now();
+            for (let i=droppedWeaponPickups.length-1;i>=0;i--) {
+                const item=droppedWeaponPickups[i];
+                item.mesh.rotation.y += 0.008;
+                const near=Math.hypot(item.mesh.position.x-playerPos.x,item.mesh.position.z-playerPos.z)<2.2;
+                if (now>item.expires) {
+                    scene.remove(item.mesh); item.mesh.geometry.dispose(); item.mesh.material.dispose(); droppedWeaponPickups.splice(i,1);
+                } else if (near && ownedWeapons.size<MAX_OWNED_WEAPONS && !ownedWeapons.has(item.id)) {
+                    ownedWeapons.add(item.id); ammoByWeapon[item.id]=weapons[item.id].maxAmmo;
+                    equipWeapon(item.id);
+                    scene.remove(item.mesh); item.mesh.geometry.dispose(); item.mesh.material.dispose(); droppedWeaponPickups.splice(i,1);
+                    showRoleSkillNotice(WEAPON_NAMES[item.id]+'を拾った！');
+                }
+            }
+        }
         let isAiming = false;
         const adsButton = document.getElementById('ads-button');
         const scopeOverlay = document.getElementById('scope-overlay');
@@ -1942,22 +1976,30 @@
         const MAX_PLAYER_HP = 100;
         let playerHP = MAX_PLAYER_HP;
         const healthValueEl = document.getElementById('health-value');
-        const healthBarFillEl = document.getElementById('health-bar-fill');
+        let playerArmor = 0;
+        const MAX_PLAYER_ARMOR = 50;
+        const armorValueEl = document.getElementById('armor-value');
         function updatePlayerHealthUI() {
             const hp = Math.max(0, Math.min(MAX_PLAYER_HP, playerHP));
-            const percent = hp / MAX_PLAYER_HP * 100;
-            healthValueEl.textContent = String(hp) + ' / ' + MAX_PLAYER_HP;
-            healthBarFillEl.style.width = String(percent) + '%';
-            healthBarFillEl.style.background = hp > 50
-                ? 'linear-gradient(90deg,#22c55e,#84cc16)'
-                : hp > 25 ? 'linear-gradient(90deg,#eab308,#f59e0b)'
-                : 'linear-gradient(90deg,#ef4444,#dc2626)';
+            healthValueEl.textContent = String(hp);
+            armorValueEl.textContent = 'ARMOR ' + Math.max(0, Math.min(MAX_PLAYER_ARMOR, playerArmor)) + ' / ' + MAX_PLAYER_ARMOR;
+        }
+        function applyPlayerDamage(amount) {
+            let remaining = Math.max(0, Number(amount) || 0);
+            const absorbed = Math.min(playerArmor, remaining);
+            playerArmor -= absorbed;
+            remaining -= absorbed;
+            playerHP = Math.max(0, playerHP - remaining);
+            updatePlayerHealthUI();
+            return remaining;
         }
         updatePlayerHealthUI();
         let selectedControlMode = 'pc';
         let selectedGameMode = 'standard';
         let selectedRole = 'duelist';
         let roleSkillCooldown = 0;
+        let sentinelHealRemaining = 0;
+        let sentinelHealAccumulator = 0;
         let roleSkillPurchased = false;
         let roleSkillBoost = 0;
         // デュエリストの前方ジャンプダッシュ用状態
@@ -2022,15 +2064,6 @@
                 minimapCtx.fillRect(px,py,pw,ph);
             }
 
-            // Route overlays are deliberately drawn after walls so the three-lane structure stays readable.
-            const line=(points,color,width)=>{
-                minimapCtx.beginPath();
-                points.forEach((p,i)=>{const x=mapX(p[0]),y=mapY(p[1]); if(i===0) minimapCtx.moveTo(x,y); else minimapCtx.lineTo(x,y);});
-                minimapCtx.strokeStyle=color; minimapCtx.lineWidth=width; minimapCtx.lineCap='round'; minimapCtx.lineJoin='round'; minimapCtx.stroke();
-            };
-            line([[98,-31],[98,-63],[98,-94]],'#d7d1b9',4);
-            line([[98,-94],[73,-101],[61,-116],[48,-143]],'#d7b18b',3.5);
-            line([[98,-94],[123,-101],[136,-117],[148,-143]],'#8eb9b4',3.5);
             const label=(x,z,t)=>{
                 minimapCtx.font='bold 9px sans-serif'; minimapCtx.textAlign='center';
                 minimapCtx.fillStyle='#f5f1e7'; minimapCtx.fillText(t,mapX(x),mapY(z));
@@ -2626,6 +2659,7 @@
                 showDamageIndicator(totalDamage, window.innerWidth / 2, window.innerHeight / 2 - 50);
                 if (dummy.health <= 0 && dummy.isAlive) {
                     dummy.isAlive = false;
+                    dropWeaponAt(dummy.cpuWeapon || 'rifle', dummy.group.position.x, dummy.group.position.z);
                     playerKillCount++;
                     updateKDHud();
                     dummy.respawnTimer = roundModeActive ? Infinity : 3.0;
@@ -2779,6 +2813,12 @@
             crouchInputHeld = false;
             playerPos.set(spawn.x, getGroundHeightAt(spawn.x,spawn.z) + STANDING_EYE_HEIGHT, spawn.z);
             playerHP = MAX_PLAYER_HP;
+            playerArmor = 0;
+            ownedWeapons = new Set(['pistol']);
+            currentWeapon = 'pistol';
+            ammo = weapons.pistol.maxAmmo;
+            ammoByWeapon.pistol = weapons.pistol.maxAmmo;
+            createGunModel('pistol');
             playerDeathPending = false;
             updatePlayerHealthUI();
             velocityY = 0;
@@ -3149,14 +3189,14 @@
                             if (landedPellets > 0) {
                                 const dealtDamage = Math.max(1, Math.round(totalDamage * landedPellets / pelletCount));
                                 if (targetIsPlayer) {
-                                    playerHP = Math.max(0, playerHP - dealtDamage);
+                                    applyPlayerDamage(dealtDamage);
                                     showDamageDirection(dummy.group.position);
-                                    updatePlayerHealthUI();
                                     if (playerHP <= 0 && !playerDeathPending) handlePlayerRoundDeath();
                                 } else if (targetDummy && targetDummy.isAlive) {
                                     targetDummy.health = Math.max(0, targetDummy.health - dealtDamage);
                                     targetDummy.hitFlashTimer = targetDummy.hitFlashDuration;
                                     if (targetDummy.health <= 0) {
+                                        dropWeaponAt(targetDummy.cpuWeapon || 'rifle', targetDummy.group.position.x, targetDummy.group.position.z);
                                         targetDummy.isAlive = false;
                                         targetDummy.respawnTimer = Infinity;
                                         targetDummy.group.visible = false;
@@ -3625,7 +3665,7 @@
             },
             applyRemoteDamage: (fromId, damage, eventId) => {
                 if (!eventId || !Number.isFinite(damage) || damage <= 0 || playerDeathPending || playerHP <= 0) return;
-                playerHP = Math.max(0, playerHP - Math.min(100, damage));
+                applyPlayerDamage(Math.min(100, damage));
                 const remoteAttacker = window.FPSOnlineClient?.getPlayerPosition?.(fromId);
                 if (remoteAttacker && Number.isFinite(remoteAttacker.x) && Number.isFinite(remoteAttacker.z)) showDamageDirection(remoteAttacker);
                 updatePlayerHealthUI();
@@ -3805,13 +3845,24 @@
             smokeButton.innerHTML = 'スモーク ×' + smokeCharges + ' <span>' + UTILITY_PRICES.smoke.toLocaleString('ja-JP') + ' credits</span>';
             grenadeButton.disabled = credits < UTILITY_PRICES.grenade;
             grenadeButton.innerHTML = 'グレネード ×' + grenadeCharges + ' <span>' + UTILITY_PRICES.grenade.toLocaleString('ja-JP') + ' credits</span>';
+            const armorButton = document.getElementById('buy-armor');
+            armorButton.disabled = playerArmor >= MAX_PLAYER_ARMOR || credits < ARMOR_PRICE;
+            armorButton.innerHTML = 'アーマー ' + playerArmor + ' / ' + MAX_PLAYER_ARMOR + ' <span>' + (playerArmor >= MAX_PLAYER_ARMOR ? '最大' : ARMOR_PRICE.toLocaleString('ja-JP') + ' credits') + '</span>';
             updateUtilityButtons();
         }
         function purchaseWeapon(id) {
             if (!buyPhaseActive || ownedWeapons.has(id)) return;
+            if (ownedWeapons.size >= MAX_OWNED_WEAPONS) {
+                document.getElementById('buy-status').textContent = '武器は最大2つまで。先に落としてね。';
+                return;
+            }
             const price = WEAPON_PRICES[id];
             if (credits < price) { document.getElementById('buy-status').textContent = 'お金が足りません'; return; }
             if (!trainingMode) credits -= price;
+            if (ownedWeapons.size >= MAX_OWNED_WEAPONS) {
+                document.getElementById('buy-status').textContent = '武器は最大2つまでです';
+                return;
+            }
             ownedWeapons.add(id); ammoByWeapon[id] = weapons[id].maxAmmo;
             equipWeapon(id);
             document.getElementById('buy-status').textContent = WEAPON_NAMES[id] + 'を購入しました！';
@@ -3885,6 +3936,15 @@
             roleSkillCooldown = 0;
             updateRoleSkillUI();
             document.getElementById('buy-status').textContent = roleDefinitions[selectedRole].skill + 'を購入しました！';
+            updateBuyShopUI();
+        });
+        document.getElementById('buy-armor').addEventListener('click', () => {
+            if (!buyPhaseActive || playerArmor >= MAX_PLAYER_ARMOR) return;
+            if (credits < ARMOR_PRICE) { document.getElementById('buy-status').textContent = 'アーマー購入には1000 credits必要です'; return; }
+            if (!trainingMode) credits -= ARMOR_PRICE;
+            playerArmor = MAX_PLAYER_ARMOR;
+            updatePlayerHealthUI();
+            document.getElementById('buy-status').textContent = 'アーマーを装備しました！';
             updateBuyShopUI();
         });
         document.getElementById('buy-smoke').addEventListener('click', () => {
@@ -4063,6 +4123,7 @@
             if (playerDeathPending || playerHP > 0) return;
             if (roundModeActive) playerRoundAlive=false;
             playerDeathPending=true; playerHP=0;
+            dropPlayerWeapons();
             playerDeathCount++; updateKDHud();
             updatePlayerHealthUI(); clearInputState();
             enterSpectatorMode();
@@ -4183,7 +4244,7 @@
         const roleDefinitions = {
             duelist: { name:'デュエリスト', skill:'ラッシュ', description:'前方へ素早くダッシュする', cooldown:7 },
             initiator: { name:'イニシエーター', skill:'索敵パルス', description:'近くの敵ダミーの位置と数をスキャンする', cooldown:18 },
-            sentinel: { name:'センチネル', skill:'応急処置', description:'HPを最大35回復する', cooldown:22 },
+            sentinel: { name:'センチネル', skill:'応急処置', description:'7秒かけて最大35HPを回復する', cooldown:22 },
             controller: { name:'コントローラー', skill:'バリアウォール', description:'耐久力150の破壊可能な壁を設置する（胴体部分のみダメージ判定）', cooldown:20 }
         };
         const roleButtons = [...document.querySelectorAll('.role-option')];
@@ -4428,11 +4489,10 @@
                 });
                 showRoleSkillNotice('索敵パルス：近くの敵 ' + nearby.length + '体（10秒間表示）');
             } else if (selectedRole === 'sentinel') {
-                const before = playerHP;
-                playerHP = Math.min(MAX_PLAYER_HP, playerHP + 35);
-                updatePlayerHealthUI();
-                if (playerHP === before) { showRoleSkillNotice('HPは満タンだよ'); return; }
-                showRoleSkillNotice('応急処置：HP +' + (playerHP-before));
+                if (playerHP >= MAX_PLAYER_HP) { showRoleSkillNotice('HPは満タンだよ'); return; }
+                sentinelHealRemaining = 7;
+                sentinelHealAccumulator = 0;
+                showRoleSkillNotice('応急処置：7秒かけて回復！');
             } else if (selectedRole === 'controller') {
                 if (!createControllerWall()) {
                     showRoleSkillNotice('前方に壁を設置できる場所がないよ');
@@ -4669,6 +4729,18 @@
                 roleSkillCooldown = Math.max(0, roleSkillCooldown - delta);
                 updateRoleSkillUI();
             }
+            if (sentinelHealRemaining > 0 && playerHP > 0) {
+                const healDelta = Math.min(delta, sentinelHealRemaining);
+                sentinelHealAccumulator += healDelta * 5;
+                const healPoints = Math.floor(sentinelHealAccumulator);
+                if (healPoints > 0) {
+                    playerHP = Math.min(MAX_PLAYER_HP, playerHP + healPoints);
+                    sentinelHealAccumulator -= healPoints;
+                    updatePlayerHealthUI();
+                }
+                sentinelHealRemaining = Math.max(0, sentinelHealRemaining - delta);
+            }
+            updateDroppedWeaponPickups();
             if (trainingMode) {
                 const t = clock.elapsedTime;
                 for (const target of trainingTargetBases) {
