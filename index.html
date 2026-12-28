@@ -3885,6 +3885,7 @@
         let bombResolved = false;
         let bombFuseRemaining = 40;
         let bombCpuPlantRemaining = 28;
+        let bombCpuDefuseRemaining = 15;
         let bombActionBusy = false;
         let bombSiteIndex = -1;
         let bombDevice = null;
@@ -3946,7 +3947,7 @@
                 setTimeout(()=>{
                     bombActionBusy=false;
                     if(!roundModeActive||!bombModeActive||bombPlanted||!playerRoundAlive||Math.hypot(playerPos.x-near.site.x,playerPos.z-near.site.z)>8)return;
-                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombSiteIndex=near.index;
+                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombCpuDefuseRemaining=15;bombSiteIndex=near.index;
                     createBombDevice(near.site);showRoleSkillNotice('爆弾を設置した！40秒以内に守り切ろう');updateBombHud();
                 },3000);
             }else if(playerTeam==='defenders'&&bombPlanted){
@@ -4239,7 +4240,7 @@
             document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
             roleSkillCooldown=0; updateRoleSkillUI(); updatePlayerHealthUI();
             roundTimeRemaining=120; roundTimerHudAccumulator=0;
-            if(bombModeActive){bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();}
+            if(bombModeActive){bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombCpuDefuseRemaining=15;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();}
             for (const cpu of dummies) { cpu.searchElapsed=0; cpu.searchTarget=null; cpu.lastKnownTarget=null; cpu.targetMemoryTimer=0; }
             assignRoundTeams();
             roundTransition=false; updateRoundHud();
@@ -4933,6 +4934,15 @@
                         finishBombRound('defenders','攻撃側が全滅！防衛側の勝利');
                     }
                     updateBombHud();
+                }
+            }
+            if(bombModeActive&&bombPlanted&&!bombResolved&&playerTeam==='attackers'&&!isPaused&&!roundTransition){
+                const defendersAlive=dummies.some(d=>d.isAlive&&d.team==='defenders');
+                const site=bombSites[bombSiteIndex];
+                const playerGuarding=site&&Math.hypot(playerPos.x-site.x,playerPos.z-site.z)<10;
+                if(defendersAlive&&!playerGuarding){
+                    bombCpuDefuseRemaining=Math.max(0,bombCpuDefuseRemaining-delta);
+                    if(bombCpuDefuseRemaining<=0)finishBombRound('defenders','防衛CPUが爆弾を解除！');
                 }
             }
             if(bombModeActive&&bombPlanted&&!bombResolved&&!isPaused&&!roundTransition){
