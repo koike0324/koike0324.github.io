@@ -4235,11 +4235,11 @@
             hud.style.display = 'block';
         }
         function getCpuSpawnPosition(usedPositions, team) {
-            // 攻撃側は北側、守備側は南側の固定スポーン地点を基準にする。
-            const base = team === playerTeam ? PLAYER_TEAM_SPAWN : ENEMY_TEAM_SPAWN;
-            const offsets = team === playerTeam
-                ? [[-5,5],[5,5]]
-                : [[-5,5],[5,5],[0,9]];
+            // CPUの出現位置はプレイヤーとの敵味方関係ではなく、攻撃側・防衛側で固定する。
+            // PLAYER_TEAM_SPAWNは攻撃側、ENEMY_TEAM_SPAWNは防衛側の開始地点。
+            const isAttacker = team === 'attackers';
+            const base = isAttacker ? PLAYER_TEAM_SPAWN : ENEMY_TEAM_SPAWN;
+            const offsets = [[-5,5],[5,5],[0,9]];
             const offset = offsets[usedPositions.length] || [0, 12 + usedPositions.length * 2];
             const preferred = { x: base.x + offset[0], z: base.z + offset[1] };
             const isSafe = (x,z) =>
