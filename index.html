@@ -1033,6 +1033,12 @@
         #loading-progress{height:100%;width:38%;border-radius:99px;background:linear-gradient(90deg,#35a9ff,#72e0ff);animation:loadingSweep 1.15s ease-in-out infinite alternate}
         @keyframes loadingSweep{from{transform:translateX(-35%)}to{transform:translateX(190%)}}
 
+    
+        #bomb-objective-hud{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:32;display:none;padding:9px 15px;border:1px solid rgba(255,190,90,.65);border-radius:10px;background:rgba(12,18,26,.88);color:#fff;font-weight:800;text-align:center;pointer-events:none;white-space:nowrap}
+        #bomb-interact-button{position:fixed;right:22px;bottom:190px;z-index:40;display:none;min-width:112px;min-height:52px;border:1px solid #ffd36a;border-radius:12px;background:rgba(120,72,12,.92);color:#fff;font-weight:900;font-size:14px;touch-action:none}
+        #bomb-interact-button:disabled{opacity:.45}
+        @media(max-width:700px){#bomb-objective-hud{top:48px;font-size:12px;padding:7px 10px}#bomb-interact-button{right:18px;bottom:265px;min-width:96px;min-height:48px}}
+
     </style>
 </head>
 <body>
@@ -1052,7 +1058,7 @@
             <section id="combat-mode-step" hidden>
                 <h2 id="combat-mode-title">MATCH TYPE</h2>
                 <div id="combat-mode-options" class="mode-options" role="group" aria-label="通常戦闘のゲームモード">
-                    <button class="mode-option" type="button" data-combat-mode="bomb" aria-pressed="false" disabled>💣 爆弾設置・解除（次の段階で実装）</button>
+                    <button class="mode-option" type="button" data-combat-mode="bomb" aria-pressed="false">💣 爆弾設置・解除</button>
                     <button class="mode-option selected" type="button" data-combat-mode="tdm" aria-pressed="true">⚔️ チームデスマッチ</button>
                 </div>
                 <p id="combat-mode-status" aria-live="polite">チームデスマッチ：敵チームを全滅させてラウンドに勝利</p>
@@ -1150,6 +1156,9 @@
         </div>
     </div>
 
+    
+    <div id="bomb-objective-hud" aria-live="polite">爆弾を設置してください</div>
+    <button id="bomb-interact-button" type="button">爆弾を設置</button>
     <div id="kd-hud" aria-live="polite">K 0　D 0　K/D 0.00</div>
     <div id="you-died-overlay" role="alert" aria-live="assertive">
         <div id="you-died-title">YOU DIED</div>
@@ -3870,6 +3879,94 @@
         let roundTransition = false;
         let matchOver = false;
         let roundTimeRemaining = 120;
+
+        let bombModeActive = false;
+        let bombPlanted = false;
+        let bombResolved = false;
+        let bombFuseRemaining = 40;
+        let bombActionBusy = false;
+        let bombSiteIndex = -1;
+        let bombDevice = null;
+        const bombSites = [
+            {name:'A',x:150,z:-137},
+            {name:'B',x:98,z:-143},
+            {name:'C',x:47,z:-137}
+        ];
+        const bombHud = document.getElementById('bomb-objective-hud');
+        const bombInteractButton = document.getElementById('bomb-interact-button');
+        function removeBombDevice(){
+            if(bombDevice){scene.remove(bombDevice);bombDevice.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});bombDevice=null;}
+        }
+        function updateBombHud(){
+            if(!bombModeActive){bombHud.style.display='none';bombInteractButton.style.display='none';return;}
+            bombHud.style.display='block';
+            if(bombPlanted){
+                bombHud.textContent='爆弾設置済み：爆発まで '+Math.max(0,Math.ceil(bombFuseRemaining))+'秒';
+                bombInteractButton.textContent=playerTeam==='defenders'?'爆弾を解除（G）':'設置済み';
+                bombInteractButton.style.display=playerTeam==='defenders'&&!bombResolved?'block':'none';
+            }else if(playerTeam==='attackers'){
+                const site=nearestBombSite();
+                const close=site&&site.distance<=7;
+                bombHud.textContent=close?'設置地点 '+site.site.name+'：Gキー／ボタンで設置':'A・B・Cの設置地点へ向かおう';
+                bombInteractButton.textContent='爆弾を設置（G）';
+                bombInteractButton.style.display='block';
+                bombInteractButton.disabled=!close||bombActionBusy;
+            }else{
+                bombHud.textContent='攻撃側の爆弾設置を阻止しよう';
+                bombInteractButton.style.display='none';
+            }
+        }
+        function nearestBombSite(){
+            let best=null;
+            for(let i=0;i<bombSites.length;i++){
+                const site=bombSites[i],distance=Math.hypot(playerPos.x-site.x,playerPos.z-site.z);
+                if(!best||distance<best.distance)best={site,index:i,distance};
+            }
+            return best;
+        }
+        function createBombDevice(site){
+            removeBombDevice();
+            const group=new THREE.Group();
+            const body=new THREE.Mesh(new THREE.BoxGeometry(.55,.38,.42),new THREE.MeshStandardMaterial({color:0x252b30,metalness:.65,roughness:.38,emissive:0x351000}));
+            body.position.y=.25;group.add(body);
+            const light=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),new THREE.MeshBasicMaterial({color:0xff3b22}));
+            light.position.set(0,.5,0);group.add(light);
+            const ring=new THREE.Mesh(new THREE.TorusGeometry(.52,.045,8,28),new THREE.MeshBasicMaterial({color:0xffa52b}));
+            ring.rotation.x=Math.PI/2;ring.position.y=.06;group.add(ring);
+            group.position.set(site.x,getGroundHeightAt(site.x,site.z),site.z);scene.add(group);bombDevice=group;
+        }
+        function triggerBombInteraction(){
+            if(!bombModeActive||!gameStarted||isPaused||buyPhaseActive||roundTransition||!playerRoundAlive||bombResolved||bombActionBusy)return;
+            if(playerTeam==='attackers'&&!bombPlanted){
+                const near=nearestBombSite();
+                if(!near||near.distance>7){showRoleSkillNotice('A・B・Cの設置地点に近づいてください');return;}
+                bombActionBusy=true;bombInteractButton.disabled=true;
+                showRoleSkillNotice(near.site.name+'サイトに爆弾を設置中…');
+                setTimeout(()=>{
+                    bombActionBusy=false;
+                    if(!roundModeActive||!bombModeActive||bombPlanted||!playerRoundAlive||Math.hypot(playerPos.x-near.site.x,playerPos.z-near.site.z)>8)return;
+                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombSiteIndex=near.index;
+                    createBombDevice(near.site);showRoleSkillNotice('爆弾を設置した！40秒以内に守り切ろう');updateBombHud();
+                },3000);
+            }else if(playerTeam==='defenders'&&bombPlanted){
+                const site=bombSites[bombSiteIndex];
+                if(!site||Math.hypot(playerPos.x-site.x,playerPos.z-site.z)>7){showRoleSkillNotice('爆弾の近くまで移動してください');return;}
+                bombActionBusy=true;bombInteractButton.disabled=true;
+                showRoleSkillNotice('爆弾を解除中…');
+                setTimeout(()=>{
+                    bombActionBusy=false;
+                    if(!roundModeActive||!bombPlanted||bombResolved||!playerRoundAlive||Math.hypot(playerPos.x-site.x,playerPos.z-site.z)>8)return;
+                    bombResolved=true;bombPlanted=false;removeBombDevice();finishBombRound('defenders','爆弾解除成功！防衛側の勝利');
+                },5000);
+            }
+        }
+        bombInteractButton.addEventListener('click',triggerBombInteraction);
+        document.addEventListener('keydown',e=>{
+            if(e.code==='KeyG'&&!e.repeat&&!e.isComposing&&!/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||'')){
+                e.preventDefault();triggerBombInteraction();
+            }
+        });
+
         let roundTimerHudAccumulator = 0;
         const roundHud = document.getElementById('round-hud');
         const roundBanner = document.getElementById('round-banner');
@@ -4019,6 +4116,7 @@
         function oppositeTeam(team) { return team === 'attackers' ? 'defenders' : 'attackers'; }
         function updateRoundHud() {
             const sideName = playerTeam === 'attackers' ? '攻撃側' : '防衛側';
+            if(bombModeActive) updateBombHud();
             roundHud.textContent = 'ROUND ' + roundNumber +
                 '　攻撃 ' + attackScore + ' - ' + defenseScore + ' 防衛' +
                 '　｜　あなた ' + playerMatchScore + ' - ' + opponentMatchScore + ' CPU' +
@@ -4140,14 +4238,17 @@
             document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
             roleSkillCooldown=0; updateRoleSkillUI(); updatePlayerHealthUI();
             roundTimeRemaining=120; roundTimerHudAccumulator=0;
+            if(bombModeActive){bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();}
             for (const cpu of dummies) { cpu.searchElapsed=0; cpu.searchTarget=null; cpu.lastKnownTarget=null; cpu.targetMemoryTimer=0; }
             assignRoundTeams();
             roundTransition=false; updateRoundHud();
         }
         function startRoundMatch() {
             roundModeActive=true;
+            bombModeActive=selectedCombatMode==='bomb';
+            bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();
             const onlineTeamSetting=document.body.dataset.onlineTeam;
-            playerTeam=onlineTeamSetting?(onlineTeamSetting==='blue'?'defenders':'attackers'):'defenders';
+            playerTeam=bombModeActive?'attackers':(onlineTeamSetting?(onlineTeamSetting==='blue'?'defenders':'attackers'):'defenders');
             roundNumber=1;
             attackScore=0; defenseScore=0; playerMatchScore=0; opponentMatchScore=0;
             overtimeActive=false;
@@ -4180,8 +4281,56 @@
             enterSpectatorMode();
             spectatorRespawnTimer = roundModeActive ? 0 : 8;
         }
+
+        function finishBombRound(winner,message){
+            if(!roundModeActive||roundTransition||matchOver)return;
+            bombResolved=true;bombPlanted=false;bombActionBusy=false;removeBombDevice();
+            const roundWon=winner===playerTeam;
+            credits+=roundWon?3000:1900;
+            if(winner==='attackers')attackScore++;else defenseScore++;
+            if(roundWon)playerMatchScore++;else opponentMatchScore++;
+            roundTransition=true;clearInputState();
+            roundBanner.textContent=message+'\n'+(roundWon?'ROUND WIN！':'ROUND LOST')+'  +'+(roundWon?3000:1900)+' credits';
+            matchOver=playerMatchScore>=5||opponentMatchScore>=5||roundNumber>=10;
+            updateRoundHud();updateAliveHud();roundBanner.style.display='block';
+            if(matchOver){
+                roundBanner.textContent+=(playerMatchScore===opponentMatchScore?'\nMATCH DRAW':playerMatchScore>opponentMatchScore?'\nMATCH VICTORY！':'\nMATCH DEFEAT')+'\nあなた '+playerMatchScore+' - '+opponentMatchScore+' CPU';
+                setTimeout(()=>endRoundMatchToTitle(),3600);return;
+            }
+            setTimeout(()=>{
+                if(!roundModeActive||matchOver)return;
+                roundBanner.style.display='none';
+                if(roundNumber===5)playerTeam=oppositeTeam(playerTeam);
+                roundNumber++;resetRoundActors();openBuyPhase();
+            },2400);
+        }
+        function endRoundMatchToTitle(){
+            if(!roundModeActive)return;
+            gameStarted=false;document.getElementById('health-hud').hidden=true;
+            document.getElementById('health-hud').style.setProperty('display','none','important');
+            roundModeActive=false;roundTransition=false;isPaused=false;bombModeActive=false;
+            bombHud.style.display='none';bombInteractButton.style.display='none';removeBombDevice();
+            pauseOverlay.style.display='none';roundHud.style.display='none';document.getElementById('alive-hud').style.display='none';roundBanner.style.display='none';
+            document.getElementById('role-skill-button').style.display='none';pauseOpenButton.style.display='none';
+            document.getElementById('start-screen').style.display='flex';
+            if(document.pointerLockElement&&document.exitPointerLock)document.exitPointerLock();
+        }
+
         function checkRoundEnd(timeExpired = false) {
             if(!roundModeActive||roundTransition||matchOver) return;
+            if(bombModeActive){
+                updateAliveHud();
+                if(bombPlanted&&!bombResolved){
+                    if(bombFuseRemaining<=0){finishBombRound('attackers','爆弾が爆発！攻撃側の勝利');}
+                    return;
+                }
+                const atkAlive=(playerRoundAlive&&playerTeam==='attackers'?1:0)+dummies.filter(d=>d.isAlive&&d.team==='attackers').length;
+                const defAlive=(playerRoundAlive&&playerTeam==='defenders'?1:0)+dummies.filter(d=>d.isAlive&&d.team==='defenders').length;
+                if(atkAlive===0){finishBombRound('defenders','攻撃側が全滅！防衛側の勝利');return;}
+                if(defAlive===0){finishBombRound('attackers','防衛側が全滅！攻撃側の勝利');return;}
+                if(timeExpired){finishBombRound('defenders','制限時間終了！爆弾未設置のため防衛側の勝利');return;}
+                return;
+            }
             updateAliveHud();
             const friendlyAlive=(playerRoundAlive?1:0)+dummies.filter(d=>d.isAlive&&d.team===playerTeam).length;
             const enemyAlive=dummies.filter(d=>d.isAlive&&d.team!==playerTeam).length;
@@ -4641,7 +4790,7 @@
                 });
                 cpuCountSetting.hidden = selectedCombatMode !== 'tdm';
                 document.getElementById('combat-mode-status').textContent = selectedCombatMode === 'bomb'
-                    ? '爆弾設置・解除モードは次の段階で実装します'
+                    ? '攻撃側はA・B・Cのいずれかに爆弾を設置。防衛側は解除しよう！'
                     : 'チームデスマッチ：10ラウンド制、先に5勝で勝利。5ラウンド終了後に攻守交代';
             });
         });
@@ -4722,6 +4871,7 @@
                 if (buyCountdownInterval) { clearInterval(buyCountdownInterval); buyCountdownInterval=null; }
             }
             document.body.dataset.combatMode = trainingMode ? 'training' : selectedCombatMode;
+            if(!bombModeActive){bombHud.style.display='none';bombInteractButton.style.display='none';}
             trainingTargetBases.length = 0;
             if (trainingMode) {
                 const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -4770,7 +4920,12 @@
             // タブ復帰時の巨大なdeltaで移動や物理が暴れないよう、フレーム時間を制限
             const delta = Math.min(clock.getDelta(), 0.05);
             const frameScale = delta * 60;
-            if (roundModeActive && !buyPhaseActive && !roundTransition && !matchOver) {
+            if(bombModeActive&&bombPlanted&&!bombResolved&&!isPaused&&!roundTransition){
+                bombFuseRemaining=Math.max(0,bombFuseRemaining-delta);
+                updateBombHud();
+                if(bombFuseRemaining<=0)finishBombRound('attackers','爆弾が爆発！攻撃側の勝利');
+            }
+            if (roundModeActive && !buyPhaseActive && !roundTransition && !matchOver && !(bombModeActive&&bombPlanted)) {
                 roundTimeRemaining = Math.max(0, roundTimeRemaining - delta);
                 roundTimerHudAccumulator += delta;
                 if (roundTimerHudAccumulator >= 1) {
