@@ -309,8 +309,15 @@
             text-shadow: 0 1px 3px #000; pointer-events: none;
             box-shadow: 0 3px 14px rgba(0,0,0,.65);
         }
-        #health-label-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-size:12px; font-weight:800; letter-spacing:1px; }
+        #health-label-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:5px; font-size:12px; font-weight:800; letter-spacing:1px; }
         #health-value { font-size:13px; font-variant-numeric:tabular-nums; }
+        .status-bar-bg { width:100%; overflow:hidden; border-radius:5px; background:rgba(255,255,255,.16); }
+        #health-bar-bg { height:10px; margin-bottom:6px; }
+        #health-bar-fill { height:100%; width:100%; border-radius:5px; background:linear-gradient(90deg,#20d878,#8cffad); transition:width .15s ease; }
+        #armor-label-row { display:flex; justify-content:space-between; align-items:center; margin:0 0 3px; color:#79cfff; font-size:10px; font-weight:800; }
+        #armor-value { font-size:10px !important; margin:0 !important; }
+        #armor-bar-bg { height:4px; }
+        #armor-bar-fill { height:100%; width:0%; border-radius:5px; background:#4bbcff; transition:width .15s ease; }
         @media (max-width:700px) {
             #health-hud { bottom: max(18px, env(safe-area-inset-bottom)); width:min(260px,44vw); min-width:190px; padding:9px 12px 10px; }
             #health-label-row { margin-bottom:4px; font-size:10px; }
@@ -1217,7 +1224,9 @@
     <div id="round-banner" aria-live="assertive"></div>
     <div id="health-hud" role="status" aria-label="プレイヤー体力">
             <div id="health-label-row"><span>HP</span><span id="health-value">100</span></div>
-            <div id="armor-value" style="margin-top:4px;font-size:12px;color:#79cfff;">ARMOR 0 / 50</div>
+            <div id="health-bar-bg" class="status-bar-bg"><div id="health-bar-fill"></div></div>
+            <div id="armor-label-row"><span>ARMOR</span><span id="armor-value">0 / 50</span></div>
+            <div id="armor-bar-bg" class="status-bar-bg"><div id="armor-bar-fill"></div></div>
         </div>
     
     <script>
@@ -2011,10 +2020,15 @@
         let playerArmor = 0;
         const MAX_PLAYER_ARMOR = 50;
         const armorValueEl = document.getElementById('armor-value');
+        const healthBarFillEl = document.getElementById('health-bar-fill');
+        const armorBarFillEl = document.getElementById('armor-bar-fill');
         function updatePlayerHealthUI() {
             const hp = Math.max(0, Math.min(MAX_PLAYER_HP, playerHP));
+            const armor = Math.max(0, Math.min(MAX_PLAYER_ARMOR, playerArmor));
             healthValueEl.textContent = String(hp);
-            armorValueEl.textContent = 'ARMOR ' + Math.max(0, Math.min(MAX_PLAYER_ARMOR, playerArmor)) + ' / ' + MAX_PLAYER_ARMOR;
+            armorValueEl.textContent = armor + ' / ' + MAX_PLAYER_ARMOR;
+            healthBarFillEl.style.width = (hp / MAX_PLAYER_HP * 100) + '%';
+            armorBarFillEl.style.width = (armor / MAX_PLAYER_ARMOR * 100) + '%';
         }
         function applyPlayerDamage(amount) {
             let remaining = Math.max(0, Number(amount) || 0);
@@ -2116,9 +2130,15 @@
                 for(const ally of dummies) {
                     if(!ally.isAlive||ally.team!==playerTeam) continue;
                     const ax=mapX(ally.group.position.x), ay=mapY(ally.group.position.z);
-                    minimapCtx.beginPath(); minimapCtx.arc(ax,ay,3.2,0,Math.PI*2);
-                    minimapCtx.fillStyle='#39e879'; minimapCtx.fill();
-                    minimapCtx.lineWidth=1; minimapCtx.strokeStyle='#062b16'; minimapCtx.stroke();
+                    if(bombModeActive&&bombCarrier===ally){
+                        minimapCtx.save();minimapCtx.translate(ax,ay);minimapCtx.rotate(Math.PI/4);
+                        minimapCtx.fillStyle='#ffd84a';minimapCtx.strokeStyle='#392800';minimapCtx.lineWidth=1.2;
+                        minimapCtx.fillRect(-4,-4,8,8);minimapCtx.strokeRect(-4,-4,8,8);minimapCtx.restore();
+                    }else{
+                        minimapCtx.beginPath(); minimapCtx.arc(ax,ay,3.2,0,Math.PI*2);
+                        minimapCtx.fillStyle='#39e879'; minimapCtx.fill();
+                        minimapCtx.lineWidth=1; minimapCtx.strokeStyle='#062b16'; minimapCtx.stroke();
+                    }
                 }
             }
         }
@@ -3921,6 +3941,7 @@
             if(playerRoundAlive&&playerTeam==='attackers'&&Math.hypot(playerPos.x-bombPickupMesh.position.x,playerPos.z-bombPickupMesh.position.z)<2.5){removeBombPickup();setBombCarrier('player');showRoleSkillNotice('爆弾を回収した！');return;}
             const rescuer=dummies.find(d=>d.isAlive&&d.team==='attackers'&&Math.hypot(d.group.position.x-bombPickupMesh.position.x,d.group.position.z-bombPickupMesh.position.z)<2.5);
             if(rescuer){removeBombPickup();setBombCarrier(rescuer);showRoleSkillNotice('味方CPUが爆弾を回収した！');}
+            updateBombHud();
         }
         function removeBombDevice(){
             if(bombDevice){scene.remove(bombDevice);bombDevice.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});bombDevice=null;}
@@ -3937,7 +3958,7 @@
                 const close=site&&site.distance<=7;
                 bombHud.textContent=bombCarrier==='player'?(close?'設置地点 '+site.site.name+'：Hキー／ボタンで設置':'A・B・Cの設置地点へ向かおう'):(bombPickupMesh?'落ちた爆弾を回収しよう':'味方が爆弾を運搬中');
                 bombInteractButton.textContent='爆弾を設置（H）';
-                bombInteractButton.style.display='block';
+                bombInteractButton.style.display=close&&bombCarrier==='player'?'block':'none';
                 bombInteractButton.disabled=bombCarrier!=='player'||!close||bombActionBusy;
             }else{
                 bombHud.textContent='攻撃側の爆弾設置を阻止しよう';
