@@ -4913,6 +4913,9 @@
             if (!startLoadingBypass) {
                 const startControl = document.getElementById('start-button');
                 startControl.disabled = true;
+                // Hide the start screen first; its extreme z-index otherwise covers the loading overlay.
+                document.getElementById('start-screen').style.display = 'none';
+                loadingOverlay.style.zIndex = '2147483647';
                 loadingOverlay.classList.add('active');
                 document.body.style.overflow = 'hidden';
                 window.setTimeout(() => {
