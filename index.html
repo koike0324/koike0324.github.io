@@ -1843,7 +1843,7 @@
         const MAX_OWNED_WEAPONS = 2;
         const ARMOR_PRICE = 1000;
         const droppedWeaponPickups = [];
-        function dropWeaponAt(id, x, z) {
+        function dropWeaponAt(id, x, z, lockUntilPlayerLeaves = false) {
             if (!weapons[id]) return;
             const mesh = new THREE.Mesh(
                 new THREE.BoxGeometry(0.85, 0.18, 0.28),
@@ -1853,7 +1853,7 @@
             mesh.rotation.y = Math.random() * Math.PI * 2;
             mesh.userData.weaponId = id;
             scene.add(mesh);
-            droppedWeaponPickups.push({mesh, id, expires:performance.now()+45000});
+            droppedWeaponPickups.push({mesh, id, expires:performance.now()+45000, lockUntilPlayerLeaves});
         }
         function dropPlayerWeapons() {
             for (const id of [...ownedWeapons]) dropWeaponAt(id, playerPos.x + (Math.random()-.5)*1.4, playerPos.z + (Math.random()-.5)*1.4);
@@ -1867,10 +1867,10 @@
                 const near=Math.hypot(item.mesh.position.x-playerPos.x,item.mesh.position.z-playerPos.z)<2.2;
                 if (now>item.expires) {
                     scene.remove(item.mesh); item.mesh.geometry.dispose(); item.mesh.material.dispose(); droppedWeaponPickups.splice(i,1);
-                } else if (near && !ownedWeapons.has(item.id)) {
+                } else if (!near) { item.lockUntilPlayerLeaves = false; } else if (near && !item.lockUntilPlayerLeaves && !ownedWeapons.has(item.id)) {
                     // 2つ所持している場合は、現在装備中の武器をその場に落として入れ替える
                     if (ownedWeapons.size >= MAX_OWNED_WEAPONS) {
-                        dropWeaponAt(currentWeapon, playerPos.x + 0.9, playerPos.z + 0.5);
+                        dropWeaponAt(currentWeapon, playerPos.x + 1.8, playerPos.z + 1.2, true);
                         ownedWeapons.delete(currentWeapon);
                     }
                     ownedWeapons.add(item.id); ammoByWeapon[item.id]=weapons[item.id].maxAmmo;
@@ -2703,6 +2703,7 @@
             for (const [dummy, totalDamage] of damagedDummies) {
                 showDamageIndicator(totalDamage, window.innerWidth / 2, window.innerHeight / 2 - 50);
                 if (dummy.health <= 0 && dummy.isAlive) {
+                    if(bombModeActive&&bombCarrier===dummy)dropBombAt(dummy.group.position.x,dummy.group.position.z);
                     dummy.isAlive = false;
                     dropWeaponAt(dummy.cpuWeapon || 'rifle', dummy.group.position.x, dummy.group.position.z);
                     playerKillCount++;
@@ -3259,6 +3260,7 @@
                                     targetDummy.health = Math.max(0, targetDummy.health - dealtDamage);
                                     targetDummy.hitFlashTimer = targetDummy.hitFlashDuration;
                                     if (targetDummy.health <= 0) {
+                                        if(bombModeActive&&bombCarrier===targetDummy)dropBombAt(targetDummy.group.position.x,targetDummy.group.position.z);
                                         dropWeaponAt(targetDummy.cpuWeapon || 'rifle', targetDummy.group.position.x, targetDummy.group.position.z);
                                         targetDummy.isAlive = false;
                                         targetDummy.respawnTimer = Infinity;
@@ -3889,6 +3891,8 @@
         let bombActionBusy = false;
         let bombSiteIndex = -1;
         let bombDevice = null;
+        let bombCarrier = null;
+        let bombPickupMesh = null;
         const bombSites = [
             {name:'A',x:150,z:-137},
             {name:'B',x:98,z:-143},
@@ -3896,6 +3900,28 @@
         ];
         const bombHud = document.getElementById('bomb-objective-hud');
         const bombInteractButton = document.getElementById('bomb-interact-button');
+        function removeBombPickup(){
+            if(bombPickupMesh){scene.remove(bombPickupMesh);bombPickupMesh.geometry.dispose();bombPickupMesh.material.dispose();bombPickupMesh=null;}
+        }
+        function setBombCarrier(carrier){bombCarrier=carrier;if(bombModeActive&&!bombPlanted)updateBombHud();}
+        function dropBombAt(x,z){
+            if(!bombModeActive||bombPlanted||bombResolved)return;
+            setBombCarrier(null);removeBombPickup();
+            bombPickupMesh=new THREE.Mesh(new THREE.BoxGeometry(.55,.28,.42),new THREE.MeshStandardMaterial({color:0xffb52e,emissive:0x6b3100,metalness:.35,roughness:.5}));
+            bombPickupMesh.position.set(x,getGroundHeightAt(x,z)+.32,z);scene.add(bombPickupMesh);
+            showRoleSkillNotice('爆弾が落ちた！近づいて回収しよう');updateBombHud();
+        }
+        function resetBombCarrier(){
+            removeBombPickup();bombCarrier=null;if(!bombModeActive)return;
+            bombCarrier=playerTeam==='attackers'?'player':(dummies.find(d=>d.isAlive&&d.team==='attackers')||null);updateBombHud();
+        }
+        function updateBombPickup(){
+            if(!bombModeActive||bombPlanted||bombResolved||!bombPickupMesh)return;
+            bombPickupMesh.rotation.y+=.012;
+            if(playerRoundAlive&&playerTeam==='attackers'&&Math.hypot(playerPos.x-bombPickupMesh.position.x,playerPos.z-bombPickupMesh.position.z)<2.5){removeBombPickup();setBombCarrier('player');showRoleSkillNotice('爆弾を回収した！');return;}
+            const rescuer=dummies.find(d=>d.isAlive&&d.team==='attackers'&&Math.hypot(d.group.position.x-bombPickupMesh.position.x,d.group.position.z-bombPickupMesh.position.z)<2.5);
+            if(rescuer){removeBombPickup();setBombCarrier(rescuer);showRoleSkillNotice('味方CPUが爆弾を回収した！');}
+        }
         function removeBombDevice(){
             if(bombDevice){scene.remove(bombDevice);bombDevice.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});bombDevice=null;}
         }
@@ -3909,10 +3935,10 @@
             }else if(playerTeam==='attackers'){
                 const site=nearestBombSite();
                 const close=site&&site.distance<=7;
-                bombHud.textContent=close?'設置地点 '+site.site.name+'：Hキー／ボタンで設置':'A・B・Cの設置地点へ向かおう';
+                bombHud.textContent=bombCarrier==='player'?(close?'設置地点 '+site.site.name+'：Hキー／ボタンで設置':'A・B・Cの設置地点へ向かおう'):(bombPickupMesh?'落ちた爆弾を回収しよう':'味方が爆弾を運搬中');
                 bombInteractButton.textContent='爆弾を設置（H）';
                 bombInteractButton.style.display='block';
-                bombInteractButton.disabled=!close||bombActionBusy;
+                bombInteractButton.disabled=bombCarrier!=='player'||!close||bombActionBusy;
             }else{
                 bombHud.textContent='攻撃側の爆弾設置を阻止しよう';
                 bombInteractButton.style.display='none';
@@ -3940,6 +3966,7 @@
         function triggerBombInteraction(){
             if(!bombModeActive||!gameStarted||isPaused||buyPhaseActive||roundTransition||!playerRoundAlive||bombResolved||bombActionBusy)return;
             if(playerTeam==='attackers'&&!bombPlanted){
+                if(bombCarrier!=='player'){showRoleSkillNotice('爆弾を持っている人だけ設置できます');return;}
                 const near=nearestBombSite();
                 if(!near||near.distance>7){showRoleSkillNotice('A・B・Cの設置地点に近づいてください');return;}
                 bombActionBusy=true;bombInteractButton.disabled=true;
@@ -3947,7 +3974,7 @@
                 setTimeout(()=>{
                     bombActionBusy=false;
                     if(!roundModeActive||!bombModeActive||bombPlanted||!playerRoundAlive||Math.hypot(playerPos.x-near.site.x,playerPos.z-near.site.z)>8)return;
-                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombCpuDefuseRemaining=15;bombSiteIndex=near.index;
+                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombCpuDefuseRemaining=15;bombSiteIndex=near.index;setBombCarrier(null);removeBombPickup();
                     createBombDevice(near.site);showRoleSkillNotice('爆弾を設置した！40秒以内に守り切ろう');updateBombHud();
                 },3000);
             }else if(playerTeam==='defenders'&&bombPlanted){
@@ -4240,7 +4267,7 @@
             document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
             roleSkillCooldown=0; updateRoleSkillUI(); updatePlayerHealthUI();
             roundTimeRemaining=120; roundTimerHudAccumulator=0;
-            if(bombModeActive){bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombCpuDefuseRemaining=15;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();}
+            if(bombModeActive){bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombCpuDefuseRemaining=15;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();resetBombCarrier();updateBombHud();}
             for (const cpu of dummies) { cpu.searchElapsed=0; cpu.searchTarget=null; cpu.lastKnownTarget=null; cpu.targetMemoryTimer=0; }
             assignRoundTeams();
             roundTransition=false; updateRoundHud();
@@ -4248,7 +4275,7 @@
         function startRoundMatch() {
             roundModeActive=true;
             bombModeActive=selectedCombatMode==='bomb';
-            bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();
+            bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();removeBombPickup();bombCarrier=null;updateBombHud();
             const onlineTeamSetting=document.body.dataset.onlineTeam;
             playerTeam=bombModeActive?'attackers':(onlineTeamSetting?(onlineTeamSetting==='blue'?'defenders':'attackers'):'defenders');
             roundNumber=1;
@@ -4264,6 +4291,7 @@
                 dummies.push(cpu);
             }
             assignRoundTeams();
+            if(bombModeActive)resetBombCarrier();
             roundHud.style.display='block';
             document.getElementById('alive-hud').style.display='block';
             resetRoundActors();
@@ -4276,6 +4304,7 @@
         function handlePlayerRoundDeath() {
             if (playerDeathPending || playerHP > 0) return;
             if (roundModeActive) playerRoundAlive=false;
+            if(bombModeActive&&bombCarrier==='player')dropBombAt(playerPos.x,playerPos.z);
             playerDeathPending=true; playerHP=0;
             dropPlayerWeapons();
             playerDeathCount++; updateKDHud();
@@ -4923,12 +4952,13 @@
             // タブ復帰時の巨大なdeltaで移動や物理が暴れないよう、フレーム時間を制限
             const delta = Math.min(clock.getDelta(), 0.05);
             const frameScale = delta * 60;
-            if(bombModeActive&&!bombPlanted&&!bombResolved&&playerTeam==='defenders'&&!isPaused&&!buyPhaseActive&&!roundTransition){
+            updateBombPickup();
+            if(bombModeActive&&!bombPlanted&&!bombResolved&&bombCarrier&&bombCarrier!=='player'&&!isPaused&&!buyPhaseActive&&!roundTransition){
                 bombCpuPlantRemaining=Math.max(0,bombCpuPlantRemaining-delta);
                 if(bombCpuPlantRemaining<=0){
                     const aliveAttackers=dummies.some(d=>d.isAlive&&d.team==='attackers');
-                    if(aliveAttackers){
-                        bombPlanted=true;bombFuseRemaining=40;bombSiteIndex=(roundNumber-1)%bombSites.length;
+                    if(aliveAttackers&&bombCarrier&&bombCarrier!=='player'&&bombCarrier.isAlive){
+                        bombPlanted=true;bombFuseRemaining=40;bombSiteIndex=(roundNumber-1)%bombSites.length;setBombCarrier(null);removeBombPickup();
                         createBombDevice(bombSites[bombSiteIndex]);
                         showRoleSkillNotice('敵CPUが爆弾を設置した！解除地点へ向かおう');
                     }else{
