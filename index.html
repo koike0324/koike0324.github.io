@@ -4347,15 +4347,30 @@
             if (roleSkillCooldown > 0) return;
             const def = roleDefinitions[selectedRole];
             if (selectedRole === 'duelist') {
-                // 瞬間移動ではなく、前方へ弧を描いて飛び込む短いジャンプダッシュ
-                const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-                const testX = playerPos.x + forward.x * 1.2;
-                const testZ = playerPos.z + forward.z * 1.2;
+                // スティック入力方向へジャンプダッシュ。入力がない場合だけカメラ正面へ進む。
+                const forwardX = -Math.sin(yaw), forwardZ = -Math.cos(yaw);
+                const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+                const inputForward = selectedControlMode === 'pc'
+                    ? ((keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0))
+                    : moveF;
+                const inputRight = selectedControlMode === 'pc'
+                    ? ((keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0))
+                    : moveR;
+                const dashInputLength = Math.hypot(inputForward, inputRight);
+                const dashX = dashInputLength > 0.12
+                    ? (forwardX * inputForward + rightX * inputRight) / dashInputLength
+                    : forwardX;
+                const dashZ = dashInputLength > 0.12
+                    ? (forwardZ * inputForward + rightZ * inputRight) / dashInputLength
+                    : forwardZ;
+                const dashVector = new THREE.Vector3(dashX, 0, dashZ);
+                const testX = playerPos.x + dashVector.x * 1.2;
+                const testZ = playerPos.z + dashVector.z * 1.2;
                 if (checkCollision(testX, testZ, PLAYER_RADIUS, playerPos.y - 1.6, playerPos.y + 0.2)) {
-                    showRoleSkillNotice('前方に障害物があるよ');
+                    showRoleSkillNotice('移動方向に障害物があるよ');
                     return;
                 }
-                dashDirection.copy(forward);
+                dashDirection.copy(dashVector);
                 dashTimeRemaining = 0.48;
                 dashCarrySpeed = 0;
                 velocityY = Math.max(velocityY, 0.27);
