@@ -1935,14 +1935,7 @@
         const CROUCH_EYE_HEIGHT = 1.05;
         let playerEyeHeight = STANDING_EYE_HEIGHT;
         let crouchInputHeld = false;
-        let crouchHoldTime = 0;
-        let slideTriggeredForHold = false;
-        const slideHoldThreshold = 0.24;
         let sprintInputHeld = false;
-        let slideTimer = 0;
-        const slideDuration = 0.72;
-        const slideStartSpeed = 0.42;
-        const slideDirection = new THREE.Vector3();
         const playerPos = new THREE.Vector3(0, STANDING_EYE_HEIGHT, 10);
         const MOVE_SPEED = 0.15;
         const PLAYER_RADIUS = 0.5;
@@ -2071,10 +2064,7 @@
             moveF = 0;
             moveR = 0;
             crouchInputHeld = false;
-            crouchHoldTime = 0;
-            slideTriggeredForHold = false;
             sprintInputHeld = false;
-            slideTimer = 0;
             dashTimeRemaining = 0;
             dashCarrySpeed = 0;
             isFiring = false;
@@ -2087,27 +2077,10 @@
             if (document.hidden) clearInputState();
         });
         function beginCrouchInput() {
-            if (crouchInputHeld) return;
             crouchInputHeld = true;
-            crouchHoldTime = 0;
-            slideTriggeredForHold = false;
-        }
-        function triggerSlide(inputForward, inputRight) {
-            if (!gameStarted || isPaused || !isGrounded || slideTimer > 0 ||
-                Math.hypot(inputForward, inputRight) < 0.2) return false;
-            const forwardX = -Math.sin(yaw), forwardZ = -Math.cos(yaw);
-            const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
-            slideDirection.set(forwardX * inputForward + rightX * inputRight, 0,
-                forwardZ * inputForward + rightZ * inputRight);
-            slideDirection.normalize();
-            slideTimer = slideDuration;
-            slideTriggeredForHold = true;
-            return true;
         }
         function endCrouchInput() {
             crouchInputHeld = false;
-            crouchHoldTime = 0;
-            slideTriggeredForHold = false;
         }
 
         window.addEventListener('keydown', e => {
@@ -2804,7 +2777,6 @@
             const spawn = findCityStartPosition();
             playerEyeHeight = STANDING_EYE_HEIGHT;
             crouchInputHeld = false;
-            slideTimer = 0;
             playerPos.set(spawn.x, getGroundHeightAt(spawn.x,spawn.z) + STANDING_EYE_HEIGHT, spawn.z);
             playerHP = MAX_PLAYER_HP;
             playerDeathPending = false;
@@ -2845,6 +2817,12 @@
 
         // CPUの視覚：距離・正面の視野角・遮蔽物の3条件で相手を認識する
         function canCpuSeeTarget(dummy, targetDummy = null, targetPosition = null) {
+            const cacheKey = targetDummy || playerPos;
+            const now = performance.now();
+            if (!dummy.cpuVisionCache) dummy.cpuVisionCache = new Map();
+            const cached = dummy.cpuVisionCache.get(cacheKey);
+            if (cached && cached.until > now) return cached.visible;
+
             const targetCenter = targetPosition
                 ? new THREE.Vector3(targetPosition.x, targetPosition.y - 0.72, targetPosition.z)
                 : getCpuTargetCenter(targetDummy);
@@ -2854,15 +2832,16 @@
             const distance = Math.hypot(dx, dz);
             const maxVisionDistance = dummy.scanTimer > 0 ? 56 : 38;
             const halfFovCos = Math.cos((dummy.scanTimer > 0 ? 72 : 55) * Math.PI / 180);
-            if (distance > maxVisionDistance || distance < 1.2) return false;
-
-            // rotation.y の正面方向（ローカル+Z）と相手への方向を比較
-            const forwardX = Math.sin(dummy.group.rotation.y);
-            const forwardZ = Math.cos(dummy.group.rotation.y);
-            const facingDot = (forwardX * dx + forwardZ * dz) / distance;
-            if (facingDot < halfFovCos) return false;
-
-            return hasCpuShotPathClear(eye, targetCenter);
+            let visible = false;
+            if (distance <= maxVisionDistance && distance >= 1.2) {
+                // rotation.y の正面方向（ローカル+Z）と相手への方向を比較
+                const forwardX = Math.sin(dummy.group.rotation.y);
+                const forwardZ = Math.cos(dummy.group.rotation.y);
+                const facingDot = (forwardX * dx + forwardZ * dz) / distance;
+                if (facingDot >= halfFovCos) visible = hasCpuShotPathClear(eye, targetCenter);
+            }
+            dummy.cpuVisionCache.set(cacheKey, { until: now + 130, visible });
+            return visible;
         }
 
         // 射撃用の銃口から狙点までの遮蔽物判定
@@ -2967,7 +2946,7 @@
             const nav = dummy.cpuNavigation;
             nav.timer -= delta;
             if (nav.timer <= 0 || !nav.path || nav.path.length === 0 || nav.index >= nav.path.length) {
-                nav.timer = 1.1;
+                nav.timer = 1.6;
                 const parents = new Int32Array(count);
                 parents.fill(-2);
                 const queue = new Int32Array(count);
@@ -4709,29 +4688,11 @@
                 0,
                 fwZ * moveF + rtZ * moveR
             );
-            // しゃがみ入力を一定時間長押しし、移動中ならスライディングを開始する
-            if (crouchInputHeld && !slideTriggeredForHold && gameStarted && !isPaused && isGrounded) {
-                let slideForward = moveF, slideRight = moveR;
-                if (selectedControlMode === 'pc') {
-                    slideForward = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0);
-                    slideRight = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
-                }
-                if (Math.hypot(slideForward, slideRight) >= 0.2) {
-                    crouchHoldTime += delta;
-                    if (crouchHoldTime >= slideHoldThreshold) triggerSlide(slideForward, slideRight);
-                }
-            }
-            // 斜め移動でも前後左右と同じ速度にする
+            // スライディングは廃止。しゃがみ入力中は低い姿勢と低速移動だけにする。
             if (moveVec.lengthSq() > 1) moveVec.normalize();
-            const crouchingNow = crouchInputHeld || slideTimer > 0;
+            const crouchingNow = crouchInputHeld;
             const sprintingNow = (sprintInputHeld || keys['shift']) && !crouchingNow && moveF > 0.1;
             moveVec.multiplyScalar(MOVE_SPEED * (crouchingNow ? 0.62 : sprintingNow ? 1.55 : 1) * frameScale);
-            if (slideTimer > 0) {
-                const slideProgress = slideTimer / slideDuration;
-                const slideSpeed = slideStartSpeed * (0.35 + 0.65 * slideProgress);
-                moveVec.addScaledVector(slideDirection, slideSpeed * frameScale);
-                slideTimer = Math.max(0, slideTimer - delta);
-            }
             // ダッシュ中は前方への推進力を加え、通常の衝突判定を通して移動させる
             if (dashTimeRemaining > 0) {
                 const dashFrame = Math.min(delta, dashTimeRemaining);
@@ -4747,7 +4708,7 @@
             }
 
             // プレイヤーの当たり判定を細分化。コンテナ角へのめり込みと高速移動時の貫通を防ぐ。
-            const targetEyeHeight = (crouchInputHeld || slideTimer > 0) ? CROUCH_EYE_HEIGHT : STANDING_EYE_HEIGHT;
+            const targetEyeHeight = crouchInputHeld ? CROUCH_EYE_HEIGHT : STANDING_EYE_HEIGHT;
             playerEyeHeight += (targetEyeHeight - playerEyeHeight) * Math.min(1, delta * 14);
             const resolvedPlayer = moveWithCollision(
                 playerPos.x, playerPos.z, moveVec.x, moveVec.z,
