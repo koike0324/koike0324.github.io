@@ -3884,6 +3884,7 @@
         let bombPlanted = false;
         let bombResolved = false;
         let bombFuseRemaining = 40;
+        let bombCpuPlantRemaining = 28;
         let bombActionBusy = false;
         let bombSiteIndex = -1;
         let bombDevice = null;
@@ -4238,7 +4239,7 @@
             document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
             roleSkillCooldown=0; updateRoleSkillUI(); updatePlayerHealthUI();
             roundTimeRemaining=120; roundTimerHudAccumulator=0;
-            if(bombModeActive){bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();}
+            if(bombModeActive){bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();}
             for (const cpu of dummies) { cpu.searchElapsed=0; cpu.searchTarget=null; cpu.lastKnownTarget=null; cpu.targetMemoryTimer=0; }
             assignRoundTeams();
             roundTransition=false; updateRoundHud();
@@ -4246,7 +4247,7 @@
         function startRoundMatch() {
             roundModeActive=true;
             bombModeActive=selectedCombatMode==='bomb';
-            bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();
+            bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();updateBombHud();
             const onlineTeamSetting=document.body.dataset.onlineTeam;
             playerTeam=bombModeActive?'attackers':(onlineTeamSetting?(onlineTeamSetting==='blue'?'defenders':'attackers'):'defenders');
             roundNumber=1;
@@ -4920,6 +4921,20 @@
             // タブ復帰時の巨大なdeltaで移動や物理が暴れないよう、フレーム時間を制限
             const delta = Math.min(clock.getDelta(), 0.05);
             const frameScale = delta * 60;
+            if(bombModeActive&&!bombPlanted&&!bombResolved&&playerTeam==='defenders'&&!isPaused&&!buyPhaseActive&&!roundTransition){
+                bombCpuPlantRemaining=Math.max(0,bombCpuPlantRemaining-delta);
+                if(bombCpuPlantRemaining<=0){
+                    const aliveAttackers=dummies.some(d=>d.isAlive&&d.team==='attackers');
+                    if(aliveAttackers){
+                        bombPlanted=true;bombFuseRemaining=40;bombSiteIndex=(roundNumber-1)%bombSites.length;
+                        createBombDevice(bombSites[bombSiteIndex]);
+                        showRoleSkillNotice('敵CPUが爆弾を設置した！解除地点へ向かおう');
+                    }else{
+                        finishBombRound('defenders','攻撃側が全滅！防衛側の勝利');
+                    }
+                    updateBombHud();
+                }
+            }
             if(bombModeActive&&bombPlanted&&!bombResolved&&!isPaused&&!roundTransition){
                 bombFuseRemaining=Math.max(0,bombFuseRemaining-delta);
                 updateBombHud();
