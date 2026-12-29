@@ -1321,7 +1321,7 @@
         const light = new THREE.HemisphereLight(0xffffff, 0x80bb88, 2);
         scene.add(light);
 
-        // 新マップ：2サイト＋中央MIDを持つ、アセント風のオリジナル市街地マップ
+        // 新マップ：画像参考のA/B/C三地点・中央MIDを持つ平坦な戦術訓練場
         // 参考画像の「A/Bサイト・中央接続・複数侵入路」を取り入れ、建物配置は独自構成にする。
         const colliders = [];
         const climbableCoverTops = [];
@@ -1516,6 +1516,66 @@
         // A link and connector toward B.
         addWall(121,-119,13,1.3,4.0,stoneMat);
         addWall(116,-132,1.3,15,4.5,accentMat);
+
+        // Reference-map pass: dense, flat three-site training compound.
+        // All walkable ground stays at y=0; only walls, cover and building shells have height.
+        // Rear C / B / A structures with open doorways facing the sites.
+        addWall(31,-158,16,1.4,7,stoneMat); addWall(63,-158,16,1.4,7,stoneMat);
+        addWall(47,-153,1.3,9,6,stoneMat); addWall(39,-148,1.3,9,5.5,brickMat);
+        addWall(55,-148,1.3,9,5.5,plasterMat);
+        addWall(82,-158,22,1.4,7,stoneMat); addWall(114,-158,22,1.4,7,stoneMat);
+        addWall(98,-153,1.3,9,6,stoneMat);
+        addWall(134,-158,16,1.4,7,stoneMat); addWall(166,-158,16,1.4,7,stoneMat);
+        addWall(150,-153,1.3,9,6,stoneMat); addWall(142,-148,1.3,9,5.5,brickMat);
+        addWall(158,-148,1.3,9,5.5,plasterMat);
+        // Rear building details and recessed door bays.
+        addVisualBox(47,3.5,-159.0,13,6.8,0.22,metalMat);
+        addVisualBox(98,3.5,-159.0,18,6.8,0.22,metalMat);
+        addVisualBox(150,3.5,-159.0,13,6.8,0.22,metalMat);
+        addVisualBox(35,2.2,-156.8,4.5,3.8,0.18,windowMat);
+        addVisualBox(58,2.2,-156.8,4.5,3.8,0.18,windowMat);
+        addVisualBox(88,2.2,-156.8,4.5,3.8,0.18,windowMat);
+        addVisualBox(108,2.2,-156.8,4.5,3.8,0.18,windowMat);
+        addVisualBox(138,2.2,-156.8,4.5,3.8,0.18,windowMat);
+        addVisualBox(161,2.2,-156.8,4.5,3.8,0.18,windowMat);
+        // C site: broken cover islands and a left-side industrial room.
+        addWall(27,-137,1.2,20,4.8,stoneMat); addWall(36,-124,14,1.2,3.8,plasterMat);
+        addWall(57,-126,13,1.2,3.8,brickMat); addWall(67,-139,1.2,16,4.5,stoneMat);
+        addWall(39,-140,9,1.2,3.4,accentMat); addWall(54,-145,8,1.2,3.4,damagedWallMat);
+        addWall(34,-151,8,1.2,3.6,brickMat);
+        mapCrate(35,-132,2.6,2.2,2.0,metalCrateMat); mapCrate(60,-136,2.4,2.2,2.0,crateMat);
+        // A site: matching right-side industrial room and offset cover.
+        addWall(129,-137,1.2,20,4.8,stoneMat); addWall(139,-124,14,1.2,3.8,plasterMat);
+        addWall(160,-126,13,1.2,3.8,brickMat); addWall(169,-139,1.2,16,4.5,stoneMat);
+        addWall(138,-140,9,1.2,3.4,accentMat); addWall(154,-145,8,1.2,3.4,damagedWallMat);
+        addWall(163,-151,8,1.2,3.6,brickMat);
+        mapCrate(137,-132,2.6,2.2,2.0,metalCrateMat); mapCrate(162,-136,2.4,2.2,2.0,crateMat);
+        // B site: central cover islands and a pair of offset brick/concrete dividers.
+        addWall(89,-137,10,1.2,3.5,brickMat); addWall(107,-137,10,1.2,3.5,plasterMat);
+        addWall(92,-149,1.2,8,3.4,accentMat); addWall(104,-149,1.2,8,3.4,stoneMat);
+        mapCrate(98,-132,2.8,2.2,2.0,metalCrateMat);
+        // MID: asymmetric zig-zag partitions like the reference image.
+        addWall(76,-88,1.2,16,4.8,stoneMat); addWall(84,-82,13,1.2,3.8,accentMat);
+        addWall(91,-94,14,1.2,4.0,brickMat); addWall(104,-86,1.2,14,4.5,plasterMat);
+        addWall(112,-96,13,1.2,3.8,damagedWallMat); addWall(121,-88,1.2,15,4.5,stoneMat);
+        addWall(82,-106,12,1.2,3.8,plasterMat); addWall(96,-111,1.2,12,4.2,brickMat);
+        addWall(110,-108,12,1.2,3.8,accentMat); addWall(119,-116,1.2,13,4.4,brickMat);
+        mapCrate(88,-98,3.0,2.4,2.1,crateMat); mapCrate(108,-101,3.0,2.4,2.1,metalCrateMat);
+        mapCrate(98,-116,3.2,2.5,2.2,crateMat); mapCrate(77,-114,2.5,2.2,1.9,metalCrateMat);
+        mapCrate(124,-105,2.5,2.2,1.9,crateMat);
+        // Side buildings and low cover framing the attacker approach.
+        addWall(28,-72,1.4,22,6,stoneMat); addWall(40,-62,18,1.4,6,plasterMat);
+        addWall(40,-82,18,1.4,6,brickMat); addWall(51,-72,1.4,10,5,stoneMat);
+        addWall(168,-72,1.4,22,6,stoneMat); addWall(156,-62,18,1.4,6,plasterMat);
+        addWall(156,-82,18,1.4,6,brickMat); addWall(145,-72,1.4,10,5,stoneMat);
+        addWall(31,-42,1.4,20,5.5,stoneMat); addWall(47,-48,16,1.4,4.5,accentMat);
+        addWall(165,-42,1.4,20,5.5,stoneMat); addWall(149,-48,16,1.4,4.5,accentMat);
+        mapCrate(34,-56,3.0,2.4,2.2,crateMat); mapCrate(162,-56,3.0,2.4,2.2,crateMat);
+        mapCrate(57,-57,2.6,2.2,2.0,metalCrateMat); mapCrate(139,-57,2.6,2.2,2.0,metalCrateMat);
+        // Attacker spawn stays open and level, with low side barricades and central cover.
+        addWall(71,-27,1.2,12,3.2,stoneMat); addWall(125,-27,1.2,12,3.2,stoneMat);
+        addWall(79,-36,12,1.2,3.0,brickMat); addWall(117,-36,12,1.2,3.0,brickMat);
+        mapCrate(98,-44,3.0,2.2,1.8,metalCrateMat);
 
         // Defender-side back wall and outer scenery masks: no walkable ledges or hidden platforms.
         const backgroundWallMat=new THREE.MeshStandardMaterial({color:0x555b58,roughness:0.98});
