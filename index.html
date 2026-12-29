@@ -1072,6 +1072,57 @@
             right: var(--hud-edge) !important;
             bottom: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap)) !important;
         }
+
+        #role-skill-cooldown-hud {
+            position: fixed;
+            right: 20px;
+            bottom: 220px;
+            z-index: 10030;
+            display: block;
+            min-width: 180px;
+            padding: 8px 12px;
+            border: 1px solid rgba(255,255,255,.75);
+            border-radius: 9px;
+            background: rgba(10,25,38,.88);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 800;
+            text-align: center;
+            pointer-events: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,.28);
+        }
+        html.mobile-layout #role-skill-cooldown-hud {
+            right: max(12px, env(safe-area-inset-right));
+            bottom: calc(var(--hud-edge, 14px) + var(--hud-fire, 70px) + 14px);
+            min-width: 150px;
+            font-size: 12px;
+        }
+        html.mobile-layout #use-smoke-button,
+        html.mobile-layout #use-grenade-button,
+        html.mobile-layout #use-trap-button,
+        html.mobile-layout #use-flash-button {
+            right: calc(var(--hud-edge, 14px) + var(--hud-fire, 70px) + var(--hud-control-gap, 8px)) !important;
+            left: auto !important;
+            bottom: var(--hud-edge, 14px) !important;
+            width: var(--hud-small, 54px) !important;
+            min-width: var(--hud-small, 54px) !important;
+            height: var(--hud-small, 54px) !important;
+            padding: 3px !important;
+            border-radius: 50% !important;
+            box-sizing: border-box !important;
+            font-size: 9px !important;
+            line-height: 1.05 !important;
+            white-space: pre-line !important;
+            z-index: 60 !important;
+            pointer-events: auto !important;
+            touch-action: manipulation !important;
+            -webkit-tap-highlight-color: transparent !important;
+        }
+        html.mobile-layout #role-skill-button {
+            z-index: 61 !important;
+            pointer-events: auto !important;
+            touch-action: manipulation !important;
+        }
 </style>
 </head>
 <body>
@@ -1238,12 +1289,12 @@
         <div id="controls-guide">
             <div><b>WASD</b>：移動　<b>マウス</b>：視点</div>
             <div><b>左クリック</b>：射撃　<b>右クリック長押し</b>：覗く</div>
-            <div><b>Space</b>：ジャンプ　<b>C / Ctrl 長押し</b>：移動中にスライディング</div>
-            <div><b>C / Ctrlを短く押す</b>：しゃがみ</div>
+            <div><b>Space</b>：ジャンプ　<b>C / Ctrl</b>：しゃがみ</div>
             <div><b>Shift</b>：前進中ダッシュ　<b>R</b>：リロード</div>
             <div><b>E</b>：武器切り替え　<b>Q</b>：選択ロールの専用スキル</div>
             <div><b>F</b>：回復ステーションを使用（近くにいる時）</div>
         </div>
+        <div id="role-skill-cooldown-hud" aria-live="polite">Qスキル：未購入</div>
     </div>
 
     <div id="training-stats" aria-live="polite">命中率：0%<br>命中：0 / 0</div>
@@ -1925,10 +1976,11 @@
         const WEAPON_PRICES = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
         let ownedWeapons = new Set(['pistol']);
         let credits = 3000;
-        let smokeCharges = 0;
-        let grenadeCharges = 0;
-        let trapCharges = 0;
-        let flashCharges = 0;
+        // 各ロールの2つ目のスキルは、試合開始時に1回分を付与する。
+        let smokeCharges = 1;
+        let grenadeCharges = 1;
+        let trapCharges = 1;
+        let flashCharges = 1;
         const UTILITY_PRICES = { smoke: 300, grenade: 500, trap: 400, flash: 400 };
         const activeDetectionTraps = [];
         let currentWeapon = 'pistol';
@@ -4751,6 +4803,13 @@
             roleSkillButton.style.whiteSpace = 'pre-line';
             roleSkillButton.style.background = 'linear-gradient(to top, rgba(18,135,92,.98) ' + progress + '%, rgba(20,80,125,.98) ' + progress + '%)';
             roleSkillButton.setAttribute('aria-label', ready ? def.skill + ' 使用可能' : def.skill + ' クールタイム残り' + Math.ceil(remaining) + '秒');
+            const cooldownHud = document.getElementById('role-skill-cooldown-hud');
+            if (cooldownHud) {
+                cooldownHud.textContent = !roleSkillPurchased
+                    ? 'Qスキル：未購入'
+                    : (ready ? 'Qスキル：READY' : 'Qスキル：あと ' + Math.ceil(remaining) + ' 秒');
+                cooldownHud.style.borderColor = ready ? '#53e6a2' : '#f3c66b';
+            }
             roleSkillButton.disabled = !roleSkillPurchased || !ready;
         }
         roleButtons.forEach(button => button.addEventListener('click', () => {
