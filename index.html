@@ -1292,8 +1292,7 @@
             <div><b>Space</b>：ジャンプ　<b>C / Ctrl</b>：しゃがみ</div>
             <div><b>Shift</b>：前進中ダッシュ　<b>R</b>：リロード</div>
             <div><b>E</b>：武器切り替え　<b>Q</b>：選択ロールの専用スキル</div>
-            <div><b>H</b>：コントローラーのスモーク　<b>G</b>：センチネルのグレネード</div>
-            <div><b>V</b>：イニシエーターの索敵トラップ　<b>B</b>：デュエリストのフラッシュ</div>
+            <div><b>X</b>：選択ロールの2つ目のスキル</div>
             <div><b>F</b>：回復ステーションを使用（近くにいる時）</div>
         </div>
         <div id="role-skill-cooldown-hud" aria-live="polite">Qスキル：未購入</div>
@@ -5038,10 +5037,13 @@
         document.body.appendChild(flashUseButton);
         document.addEventListener('keydown', e => {
             if (e.repeat || e.isComposing || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
-            if (e.code === 'KeyH') { e.preventDefault(); deploySmoke(); }
-            if (e.code === 'KeyG') { e.preventDefault(); useGrenade(); }
-            if (e.code === 'KeyV') { e.preventDefault(); deployDetectionTrap(); }
-            if (e.code === 'KeyB') { e.preventDefault(); throwFlash(); }
+            if (e.code === 'KeyX') {
+                e.preventDefault();
+                if (selectedRole === 'controller') deploySmoke();
+                else if (selectedRole === 'sentinel') useGrenade();
+                else if (selectedRole === 'initiator') deployDetectionTrap();
+                else if (selectedRole === 'duelist') throwFlash();
+            }
         });
         updateUtilityButtons();
 
