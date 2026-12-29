@@ -2926,8 +2926,30 @@
         function findCityStartPosition() {
             return { x: PLAYER_TEAM_SPAWN.x, z: PLAYER_TEAM_SPAWN.z };
         }
+        function findSafePlayerSpawnPosition(base) {
+            // 固定スポーン地点が壁・建物に重なった場合は、周囲の空いている地点へずらす。
+            const isSafe = (x, z) => {
+                if (x < WORLD_BOUNDS.minX + 1.2 || x > WORLD_BOUNDS.maxX - 1.2 ||
+                    z < WORLD_BOUNDS.minZ + 1.2 || z > WORLD_BOUNDS.maxZ - 1.2) return false;
+                const groundY = getGroundHeightAt(x, z);
+                return !checkCollision(x, z, 0.85, groundY + 0.05, groundY + STANDING_EYE_HEIGHT + 0.15);
+            };
+            if (isSafe(base.x, base.z)) return { x: base.x, z: base.z };
+            // まず近距離を細かく探索し、壁の反対側へ大きく飛ばないようにする。
+            for (let radius = 1.5; radius <= 18; radius += 1.5) {
+                const steps = Math.max(16, Math.ceil(radius * 8));
+                for (let i = 0; i < steps; i++) {
+                    const angle = i * Math.PI * 2 / steps;
+                    const x = base.x + Math.cos(angle) * radius;
+                    const z = base.z + Math.sin(angle) * radius;
+                    if (isSafe(x, z)) return { x, z };
+                }
+            }
+            return findOpenPosition(1.2);
+        }
         function respawnPlayer(preserveInventory = false) {
-            const spawn = roundModeActive ? (playerTeam==='attackers'?PLAYER_TEAM_SPAWN:ENEMY_TEAM_SPAWN) : findCityStartPosition();
+            const baseSpawn = roundModeActive ? (playerTeam==='attackers'?PLAYER_TEAM_SPAWN:ENEMY_TEAM_SPAWN) : findCityStartPosition();
+            const spawn = findSafePlayerSpawnPosition(baseSpawn);
             playerEyeHeight = STANDING_EYE_HEIGHT;
             crouchInputHeld = false;
             playerPos.set(spawn.x, getGroundHeightAt(spawn.x,spawn.z) + STANDING_EYE_HEIGHT, spawn.z);
