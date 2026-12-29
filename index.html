@@ -1151,6 +1151,36 @@
             .controls-menu-grid { grid-template-columns: 1fr; gap: 10px; }
             #controls-menu { padding: 14px; max-height: 65vh; }
         }
+
+        /* 2つ目のスキルを1つ目(Q)のすぐ左隣に統一。全ロール同じ丸型サイズ */
+        html.mobile-layout #use-smoke-button,
+        html.mobile-layout #use-grenade-button,
+        html.mobile-layout #use-trap-button,
+        html.mobile-layout #use-flash-button {
+            position: fixed !important;
+            top: auto !important;
+            left: auto !important;
+            right: calc(var(--hud-edge) + var(--hud-fire) + 2 * var(--hud-small) + 2 * var(--hud-control-gap)) !important;
+            bottom: var(--hud-edge) !important;
+            width: var(--hud-small) !important;
+            min-width: var(--hud-small) !important;
+            height: var(--hud-small) !important;
+            min-height: var(--hud-small) !important;
+            padding: 3px !important;
+            border-radius: 50% !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            text-align: center !important;
+            white-space: pre-line !important;
+            overflow: hidden !important;
+            font-size: clamp(8px, 1.35vmin, 10px) !important;
+            line-height: 1.05 !important;
+            z-index: 62 !important;
+            pointer-events: auto !important;
+            touch-action: none !important;
+        }
 </style>
 </head>
 <body>
