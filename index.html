@@ -1123,6 +1123,34 @@
             pointer-events: auto !important;
             touch-action: manipulation !important;
         }
+
+        /* 操作説明はホームのメニューに集約し、バトル画面には表示しない */
+        #controls-guide { display: none !important; }
+        #open-controls-menu { margin: 12px auto 0; display: block; }
+        #controls-menu {
+            width: min(760px, calc(100vw - 36px));
+            max-height: min(72vh, 680px);
+            overflow-y: auto;
+            margin: 18px auto 0;
+            padding: 20px;
+            box-sizing: border-box;
+            border: 1px solid rgba(150,220,245,.45);
+            border-radius: 14px;
+            background: rgba(4,12,24,.96);
+            color: #f4f8fc;
+            text-align: left;
+        }
+        #controls-menu[hidden] { display: none !important; }
+        #controls-menu h2 { margin: 0 0 14px; text-align: center; }
+        .controls-menu-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+        .controls-menu-grid > div { padding: 12px; border-radius: 10px; background: rgba(255,255,255,.07); }
+        .controls-menu-grid h3 { margin: 0 0 10px; color: #78d9ff; }
+        .controls-menu-grid p { margin: 7px 0; font-size: 13px; line-height: 1.55; }
+        #close-controls-menu { display: block; margin: 16px auto 0; }
+        @media (max-width: 620px) {
+            .controls-menu-grid { grid-template-columns: 1fr; gap: 10px; }
+            #controls-menu { padding: 14px; max-height: 65vh; }
+        }
 </style>
 </head>
 <body>
@@ -1196,6 +1224,32 @@
                 <button id="online-close" class="online-action secondary" type="button">閉じる</button>
             </section>
             <p id="start-hint">PC：WASDで移動・マウスで視点操作<br>スマホ：画面のコントローラーで操作</p>
+            <button id="open-controls-menu" class="online-action secondary" type="button">🎮 操作方法を確認</button>
+            <section id="controls-menu" hidden role="dialog" aria-modal="true" aria-labelledby="controls-menu-title">
+                <h2 id="controls-menu-title">操作方法</h2>
+                <div class="controls-menu-grid">
+                    <div><h3>PC</h3>
+                        <p><b>WASD</b>：移動　<b>マウス</b>：視点</p>
+                        <p><b>左クリック</b>：射撃　<b>右クリック長押し</b>：覗く</p>
+                        <p><b>Space</b>：ジャンプ　<b>C / Ctrl</b>：しゃがみ</p>
+                        <p><b>Shift</b>：前進中ダッシュ　<b>R</b>：リロード</p>
+                        <p><b>E</b>：武器切り替え</p>
+                        <p><b>Q</b>：選択ロールの専用スキル</p>
+                        <p><b>X</b>：選択ロールの2つ目のスキル</p>
+                        <p><b>F</b>：近くの回復ステーションを使用</p>
+                    </div>
+                    <div><h3>スマホ・タブレット</h3>
+                        <p><b>左スティック</b>：移動　<b>画面ドラッグ</b>：視点</p>
+                        <p><b>FIRE</b>：射撃　<b>ADS</b>：覗く</p>
+                        <p><b>JUMP</b>：ジャンプ　<b>CROUCH</b>：しゃがみ</p>
+                        <p><b>SPRINT</b>：ダッシュ　<b>SWAP GUN</b>：武器切り替え</p>
+                        <p><b>RELOAD</b>：リロード</p>
+                        <p><b>Qスキル</b>：1つ目のスキル</p>
+                        <p><b>2つ目のスキル</b>：右隣のスキルボタン</p>
+                    </div>
+                </div>
+                <button id="close-controls-menu" class="online-action" type="button">閉じる</button>
+            </section>
         </div>
     </div>
 
@@ -4768,6 +4822,13 @@
             });
             document.getElementById('controls-guide').classList.toggle('hidden', screenMode);
         }
+        const controlsMenu = document.getElementById('controls-menu');
+        document.getElementById('open-controls-menu').addEventListener('click', () => {
+            controlsMenu.hidden = false;
+        });
+        document.getElementById('close-controls-menu').addEventListener('click', () => {
+            controlsMenu.hidden = true;
+        });
         const controlOptionButtons = [...document.querySelectorAll('.control-option')];
         const controlStatus = document.getElementById('control-status');
         controlOptionButtons.forEach(button => {
