@@ -1137,6 +1137,8 @@
                 <button class="buy-weapon" id="buy-role-skill" type="button">専用スキルを購入 <span>1500 credits</span></button>
                 <button class="buy-weapon" id="buy-smoke" type="button">スモーク <span>300 credits</span></button>
                 <button class="buy-weapon" id="buy-grenade" type="button">グレネード <span>500 credits</span></button>
+                <button class="buy-weapon" id="buy-trap" type="button">索敵トラップ <span>400 credits</span></button>
+                <button class="buy-weapon" id="buy-flash" type="button">フラッシュ <span>400 credits</span></button>
                 <button class="buy-weapon" id="buy-armor" type="button">アーマー（最大50） <span>1,000 credits</span></button>
             </div>
             <p id="buy-status" aria-live="polite">ピストルは初期装備です</p>
@@ -1845,7 +1847,10 @@
         let credits = 3000;
         let smokeCharges = 0;
         let grenadeCharges = 0;
-        const UTILITY_PRICES = { smoke: 300, grenade: 500 };
+        let trapCharges = 0;
+        let flashCharges = 0;
+        const UTILITY_PRICES = { smoke: 300, grenade: 500, trap: 400, flash: 400 };
+        const activeDetectionTraps = [];
         let currentWeapon = 'pistol';
         let ammo = weapons[currentWeapon].maxAmmo;
         const ammoByWeapon = Object.fromEntries(Object.entries(weapons).map(([id, data]) => [id, data.maxAmmo]));
@@ -3177,6 +3182,7 @@
                 dummy.skillCooldown = Math.max(0, (dummy.skillCooldown || 0) - delta);
                 dummy.rushTimer = Math.max(0, (dummy.rushTimer || 0) - delta);
                 dummy.scanTimer = Math.max(0, (dummy.scanTimer || 0) - delta);
+                dummy.flashBlindTimer = Math.max(0, (dummy.flashBlindTimer || 0) - delta);
                 if (!dummy.isAlive) {
                     if (roundModeActive) continue;
                     dummy.respawnTimer = Math.max(0, dummy.respawnTimer - delta);
@@ -3193,6 +3199,11 @@
                         dummy.isAlive = true;
                         dummy.respawnTimer = 0;
                     }
+                    continue;
+                }
+                if (dummy.flashBlindTimer > 0) {
+                    dummy.lastKnownTarget = null;
+                    dummy.targetMemoryTimer = 0;
                     continue;
                 }
 
@@ -4168,6 +4179,12 @@
             smokeButton.innerHTML = 'スモーク ×' + smokeCharges + ' <span>' + (canBuySmoke ? UTILITY_PRICES.smoke.toLocaleString('ja-JP') + ' credits' : 'コントローラー専用') + '</span>';
             grenadeButton.disabled = !canBuyGrenade || credits < UTILITY_PRICES.grenade;
             grenadeButton.innerHTML = 'グレネード ×' + grenadeCharges + ' <span>' + (canBuyGrenade ? UTILITY_PRICES.grenade.toLocaleString('ja-JP') + ' credits' : 'センチネル専用') + '</span>';
+            const trapButton = document.getElementById('buy-trap');
+            const flashButton = document.getElementById('buy-flash');
+            trapButton.disabled = selectedRole !== 'initiator' || credits < UTILITY_PRICES.trap;
+            trapButton.innerHTML = '索敵トラップ ×' + trapCharges + ' <span>' + (selectedRole === 'initiator' ? UTILITY_PRICES.trap.toLocaleString('ja-JP') + ' credits' : 'イニシエーター専用') + '</span>';
+            flashButton.disabled = selectedRole !== 'duelist' || credits < UTILITY_PRICES.flash;
+            flashButton.innerHTML = 'フラッシュ ×' + flashCharges + ' <span>' + (selectedRole === 'duelist' ? UTILITY_PRICES.flash.toLocaleString('ja-JP') + ' credits' : 'デュエリスト専用') + '</span>';
             const armorButton = document.getElementById('buy-armor');
             armorButton.disabled = playerArmor >= MAX_PLAYER_ARMOR || credits < ARMOR_PRICE;
             armorButton.innerHTML = 'アーマー ' + playerArmor + ' / ' + MAX_PLAYER_ARMOR + ' <span>' + (playerArmor >= MAX_PLAYER_ARMOR ? '最大' : ARMOR_PRICE.toLocaleString('ja-JP') + ' credits') + '</span>';
@@ -4284,6 +4301,20 @@
             grenadeCharges++;
             document.getElementById('buy-status').textContent = 'センチネル専用グレネードを購入しました！';
             updateBuyShopUI();
+        });
+        document.getElementById('buy-trap').addEventListener('click', () => {
+            if (!buyPhaseActive) return;
+            if (selectedRole !== 'initiator') { document.getElementById('buy-status').textContent = '索敵トラップはイニシエーター専用です'; return; }
+            if (credits < UTILITY_PRICES.trap) { document.getElementById('buy-status').textContent = '索敵トラップの購入には400 credits必要です'; return; }
+            if (!trainingMode) credits -= UTILITY_PRICES.trap;
+            trapCharges++; document.getElementById('buy-status').textContent = '索敵トラップを購入しました！'; updateBuyShopUI();
+        });
+        document.getElementById('buy-flash').addEventListener('click', () => {
+            if (!buyPhaseActive) return;
+            if (selectedRole !== 'duelist') { document.getElementById('buy-status').textContent = 'フラッシュはデュエリスト専用です'; return; }
+            if (credits < UTILITY_PRICES.flash) { document.getElementById('buy-status').textContent = 'フラッシュの購入には400 credits必要です'; return; }
+            if (!trainingMode) credits -= UTILITY_PRICES.flash;
+            flashCharges++; document.getElementById('buy-status').textContent = 'フラッシュを購入しました！'; updateBuyShopUI();
         });
         document.getElementById('buy-start-button').addEventListener('click', () => finishBuyPhase(true));
 
@@ -4704,6 +4735,78 @@
                 grenadeButton.style.display = selectedRole === 'sentinel' ? '' : 'none';
                 grenadeButton.disabled = selectedRole !== 'sentinel' || grenadeCharges <= 0;
             }
+            const trapButton = document.getElementById('use-trap-button');
+            const flashButton = document.getElementById('use-flash-button');
+            if (trapButton) {
+                trapButton.textContent = compactUtilityLabels ? 'TRAP ×' + trapCharges : 'TRAP ×' + trapCharges;
+                trapButton.style.display = selectedRole === 'initiator' ? '' : 'none';
+                trapButton.disabled = selectedRole !== 'initiator' || trapCharges <= 0;
+            }
+            if (flashButton) {
+                flashButton.textContent = compactUtilityLabels ? 'FLASH ×' + flashCharges : 'FLASH ×' + flashCharges;
+                flashButton.style.display = selectedRole === 'duelist' ? '' : 'none';
+                flashButton.disabled = selectedRole !== 'duelist' || flashCharges <= 0;
+            }
+        }
+        function deployDetectionTrap() {
+            if (!gameStarted || isPaused || buyPhaseActive || selectedRole !== 'initiator' || trapCharges <= 0 || (roundModeActive && !playerRoundAlive)) return;
+            trapCharges--;
+            const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+            const pos = playerPos.clone().add(forward.multiplyScalar(6));
+            const mesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.55, 0.7, 0.22, 16),
+                new THREE.MeshStandardMaterial({color:0x39d8ff,emissive:0x075b75,metalness:0.35,roughness:0.4})
+            );
+            mesh.position.set(pos.x, getGroundHeightAt(pos.x,pos.z)+0.13, pos.z);
+            scene.add(mesh);
+            const trap = { mesh, pos: new THREE.Vector3(pos.x,0,pos.z), expires: performance.now()+20000, triggered:false };
+            activeDetectionTraps.push(trap);
+            const timer = setInterval(() => {
+                if (!activeDetectionTraps.includes(trap) || !gameStarted || isPaused) return;
+                const enemy = dummies.find(d => d.isAlive && (!roundModeActive || d.team !== playerTeam) && Math.hypot(d.group.position.x-trap.pos.x,d.group.position.z-trap.pos.z) <= 7);
+                if (enemy) {
+                    trap.triggered = true;
+                    const marker = new THREE.Mesh(new THREE.TorusGeometry(0.8,0.12,8,20),new THREE.MeshBasicMaterial({color:0x39e8ff,emissive:0x0b6b83}));
+                    marker.position.set(0,3.1,0);
+                    enemy.group.add(marker);
+                    showRoleSkillNotice('敵を検知！位置を表示中');
+                    setTimeout(() => { enemy.group.remove(marker); marker.geometry.dispose(); marker.material.dispose(); }, 5000);
+                    clearInterval(timer);
+                    scene.remove(trap.mesh); trap.mesh.geometry.dispose(); trap.mesh.material.dispose();
+                    activeDetectionTraps.splice(activeDetectionTraps.indexOf(trap),1);
+                } else if (performance.now() >= trap.expires) {
+                    clearInterval(timer);
+                    scene.remove(trap.mesh); trap.mesh.geometry.dispose(); trap.mesh.material.dispose();
+                    const i=activeDetectionTraps.indexOf(trap); if(i>=0) activeDetectionTraps.splice(i,1);
+                }
+            },150);
+            updateUtilityButtons();
+            showRoleSkillNotice('索敵トラップを設置！');
+        }
+        function throwFlash() {
+            if (!gameStarted || isPaused || buyPhaseActive || selectedRole !== 'duelist' || flashCharges <= 0 || (roundModeActive && !playerRoundAlive)) return;
+            flashCharges--;
+            const start = camera.getWorldPosition(new THREE.Vector3());
+            const forward = new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+            const landing = playerPos.clone().add(forward.multiplyScalar(10));
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.2,12,10),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xcccccc}));
+            orb.position.copy(start); scene.add(orb);
+            const began=performance.now(), duration=620;
+            const animate=()=>{
+                const t=Math.min(1,(performance.now()-began)/duration);
+                orb.position.set(start.x+(landing.x-start.x)*t,start.y+(landing.y-start.y)*t+Math.sin(t*Math.PI)*1.8,start.z+(landing.z-start.z)*t);
+                if(t<1){requestAnimationFrame(animate);return;}
+                scene.remove(orb);orb.geometry.dispose();orb.material.dispose();
+                const burst=new THREE.Mesh(new THREE.SphereGeometry(8,16,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85,wireframe:true}));
+                burst.position.set(landing.x,2,landing.z);scene.add(burst);
+                setTimeout(()=>{scene.remove(burst);burst.geometry.dispose();burst.material.dispose();},450);
+                for(const d of dummies){
+                    if(!d.isAlive || (roundModeActive && d.team===playerTeam)) continue;
+                    if(Math.hypot(d.group.position.x-landing.x,d.group.position.z-landing.z)<=11) d.flashBlindTimer=2.8;
+                }
+                showRoleSkillNotice('フラッシュ！近くの敵の視界を奪った');
+            };
+            updateUtilityButtons(); requestAnimationFrame(animate);
         }
         function deploySmoke() {
             if (!gameStarted || isPaused || buyPhaseActive || selectedRole !== 'controller' || smokeCharges <= 0) return;
@@ -4783,10 +4886,22 @@
         grenadeUseButton.style.cssText = utilityButtonStyle+'bottom:94px;';
         grenadeUseButton.addEventListener('pointerdown', e => { e.preventDefault(); useGrenade(); });
         document.body.appendChild(grenadeUseButton);
+        const trapUseButton = document.createElement('button');
+        trapUseButton.id='use-trap-button'; trapUseButton.type='button';
+        trapUseButton.style.cssText=utilityButtonStyle+'bottom:190px;';
+        trapUseButton.addEventListener('pointerdown',e=>{e.preventDefault();deployDetectionTrap();});
+        document.body.appendChild(trapUseButton);
+        const flashUseButton = document.createElement('button');
+        flashUseButton.id='use-flash-button'; flashUseButton.type='button';
+        flashUseButton.style.cssText=utilityButtonStyle+'bottom:238px;';
+        flashUseButton.addEventListener('pointerdown',e=>{e.preventDefault();throwFlash();});
+        document.body.appendChild(flashUseButton);
         document.addEventListener('keydown', e => {
             if (e.repeat || e.isComposing || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
             if (e.code === 'KeyH') { e.preventDefault(); deploySmoke(); }
             if (e.code === 'KeyG') { e.preventDefault(); useGrenade(); }
+            if (e.code === 'KeyV') { e.preventDefault(); deployDetectionTrap(); }
+            if (e.code === 'KeyB') { e.preventDefault(); throwFlash(); }
         });
         updateUtilityButtons();
 
