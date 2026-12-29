@@ -1046,7 +1046,33 @@
         #bomb-interact-button:disabled{opacity:.45}
         @media(max-width:700px){#bomb-objective-hud{top:48px;font-size:12px;padding:7px 10px}#bomb-interact-button{right:18px;bottom:265px;min-width:96px;min-height:48px}}
 
-    </style>
+    
+        /* 2つ目のロールスキルを1つ目の右隣に配置。ジャンプは発射ボタンの上へ移動 */
+        html.mobile-layout #use-smoke-button,
+        html.mobile-layout #use-grenade-button,
+        html.mobile-layout #use-trap-button,
+        html.mobile-layout #use-flash-button {
+            position: fixed !important;
+            top: auto !important;
+            left: auto !important;
+            right: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap)) !important;
+            bottom: var(--hud-edge) !important;
+            width: var(--hud-small) !important;
+            min-width: var(--hud-small) !important;
+            height: var(--hud-small) !important;
+            padding: 3px !important;
+            border-radius: 50% !important;
+            box-sizing: border-box !important;
+            font-size: clamp(8px, 1.25vmin, 10px) !important;
+            line-height: 1.05 !important;
+            text-align: center !important;
+            z-index: 47 !important;
+        }
+        html.mobile-layout #jump-button {
+            right: var(--hud-edge) !important;
+            bottom: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap)) !important;
+        }
+</style>
 </head>
 <body>
 
