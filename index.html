@@ -1532,14 +1532,19 @@
         addVisualBox(108,2.2,-156.8,4.5,3.8,0.18,windowMat);
         addVisualBox(138,2.2,-156.8,4.5,3.8,0.18,windowMat);
         addVisualBox(161,2.2,-156.8,4.5,3.8,0.18,windowMat);
-        // Left-side route is retained as a connector, not a bomb site.
+        // B site: former C-side industrial courtyard, now the second bomb site.
+        addWall(27,-137,1.2,20,4.8,stoneMat); addWall(36,-124,14,1.2,3.8,plasterMat);
+        addWall(57,-126,13,1.2,3.8,brickMat); addWall(67,-139,1.2,16,4.5,stoneMat);
+        addWall(39,-140,9,1.2,3.4,accentMat); addWall(54,-145,8,1.2,3.4,damagedWallMat);
+        addWall(34,-151,8,1.2,3.6,brickMat);
+        mapCrate(35,-132,2.6,2.2,2.0,metalCrateMat); mapCrate(60,-136,2.4,2.2,2.0,crateMat);
         // A site: matching right-side industrial room and offset cover.
         addWall(129,-137,1.2,20,4.8,stoneMat); addWall(139,-124,14,1.2,3.8,plasterMat);
         addWall(160,-126,13,1.2,3.8,brickMat); addWall(169,-139,1.2,16,4.5,stoneMat);
         addWall(138,-140,9,1.2,3.4,accentMat); addWall(154,-145,8,1.2,3.4,damagedWallMat);
         addWall(163,-151,8,1.2,3.6,brickMat);
         mapCrate(137,-132,2.6,2.2,2.0,metalCrateMat); mapCrate(162,-136,2.4,2.2,2.0,crateMat);
-        // B site: central cover islands and a pair of offset brick/concrete dividers.
+        // Former central B-site cover is retained as MID approach cover.
         addWall(89,-137,10,1.2,3.5,brickMat); addWall(107,-137,10,1.2,3.5,plasterMat);
         addWall(92,-149,1.2,8,3.4,accentMat); addWall(104,-149,1.2,8,3.4,stoneMat);
         mapCrate(98,-132,2.8,2.2,2.0,metalCrateMat);
@@ -4095,7 +4100,7 @@
         let bombPickupMesh = null;
         const bombSites = [
             {name:'A',x:150,z:-137},
-            {name:'B',x:98,z:-143}
+            {name:'B',x:47,z:-137}
         ];
         const bombHud = document.getElementById('bomb-objective-hud');
         const bombInteractButton = document.getElementById('bomb-interact-button');
