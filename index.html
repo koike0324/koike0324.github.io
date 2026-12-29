@@ -1292,6 +1292,8 @@
             <div><b>Space</b>：ジャンプ　<b>C / Ctrl</b>：しゃがみ</div>
             <div><b>Shift</b>：前進中ダッシュ　<b>R</b>：リロード</div>
             <div><b>E</b>：武器切り替え　<b>Q</b>：選択ロールの専用スキル</div>
+            <div><b>H</b>：コントローラーのスモーク　<b>G</b>：センチネルのグレネード</div>
+            <div><b>V</b>：イニシエーターの索敵トラップ　<b>B</b>：デュエリストのフラッシュ</div>
             <div><b>F</b>：回復ステーションを使用（近くにいる時）</div>
         </div>
         <div id="role-skill-cooldown-hud" aria-live="polite">Qスキル：未購入</div>
@@ -1976,11 +1978,11 @@
         const WEAPON_PRICES = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
         let ownedWeapons = new Set(['pistol']);
         let credits = 3000;
-        // 各ロールの2つ目のスキルは、試合開始時に1回分を付与する。
-        let smokeCharges = 1;
-        let grenadeCharges = 1;
-        let trapCharges = 1;
-        let flashCharges = 1;
+        // 2つ目のスキルは初期所持なし。購入フェーズで購入して使用する。
+        let smokeCharges = 0;
+        let grenadeCharges = 0;
+        let trapCharges = 0;
+        let flashCharges = 0;
         const UTILITY_PRICES = { smoke: 300, grenade: 500, trap: 400, flash: 400 };
         const activeDetectionTraps = [];
         let currentWeapon = 'pistol';
