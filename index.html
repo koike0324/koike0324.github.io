@@ -4162,10 +4162,12 @@
             document.getElementById('buy-skill-heading').textContent = 'スキル・装備購入（全ロール共通）';
             const smokeButton = document.getElementById('buy-smoke');
             const grenadeButton = document.getElementById('buy-grenade');
-            smokeButton.disabled = credits < UTILITY_PRICES.smoke;
-            smokeButton.innerHTML = 'スモーク ×' + smokeCharges + ' <span>' + UTILITY_PRICES.smoke.toLocaleString('ja-JP') + ' credits</span>';
-            grenadeButton.disabled = credits < UTILITY_PRICES.grenade;
-            grenadeButton.innerHTML = 'グレネード ×' + grenadeCharges + ' <span>' + UTILITY_PRICES.grenade.toLocaleString('ja-JP') + ' credits</span>';
+            const canBuySmoke = selectedRole === 'controller';
+            const canBuyGrenade = selectedRole === 'sentinel';
+            smokeButton.disabled = !canBuySmoke || credits < UTILITY_PRICES.smoke;
+            smokeButton.innerHTML = 'スモーク ×' + smokeCharges + ' <span>' + (canBuySmoke ? UTILITY_PRICES.smoke.toLocaleString('ja-JP') + ' credits' : 'コントローラー専用') + '</span>';
+            grenadeButton.disabled = !canBuyGrenade || credits < UTILITY_PRICES.grenade;
+            grenadeButton.innerHTML = 'グレネード ×' + grenadeCharges + ' <span>' + (canBuyGrenade ? UTILITY_PRICES.grenade.toLocaleString('ja-JP') + ' credits' : 'センチネル専用') + '</span>';
             const armorButton = document.getElementById('buy-armor');
             armorButton.disabled = playerArmor >= MAX_PLAYER_ARMOR || credits < ARMOR_PRICE;
             armorButton.innerHTML = 'アーマー ' + playerArmor + ' / ' + MAX_PLAYER_ARMOR + ' <span>' + (playerArmor >= MAX_PLAYER_ARMOR ? '最大' : ARMOR_PRICE.toLocaleString('ja-JP') + ' credits') + '</span>';
@@ -4267,18 +4269,20 @@
         });
         document.getElementById('buy-smoke').addEventListener('click', () => {
             if (!buyPhaseActive) return;
+            if (selectedRole !== 'controller') { document.getElementById('buy-status').textContent = 'スモークはコントローラー専用です'; return; }
             if (credits < UTILITY_PRICES.smoke) { document.getElementById('buy-status').textContent = 'スモークの購入には300 credits必要です'; return; }
             if (!trainingMode) credits -= UTILITY_PRICES.smoke;
             smokeCharges++;
-            document.getElementById('buy-status').textContent = 'スモークを購入しました。どのロールでも使用できます！';
+            document.getElementById('buy-status').textContent = 'コントローラー専用スモークを購入しました！';
             updateBuyShopUI();
         });
         document.getElementById('buy-grenade').addEventListener('click', () => {
             if (!buyPhaseActive) return;
+            if (selectedRole !== 'sentinel') { document.getElementById('buy-status').textContent = 'グレネードはセンチネル専用です'; return; }
             if (credits < UTILITY_PRICES.grenade) { document.getElementById('buy-status').textContent = 'グレネードの購入には500 credits必要です'; return; }
             if (!trainingMode) credits -= UTILITY_PRICES.grenade;
             grenadeCharges++;
-            document.getElementById('buy-status').textContent = 'グレネードを購入しました！';
+            document.getElementById('buy-status').textContent = 'センチネル専用グレネードを購入しました！';
             updateBuyShopUI();
         });
         document.getElementById('buy-start-button').addEventListener('click', () => finishBuyPhase(true));
@@ -4648,6 +4652,8 @@
                 option.setAttribute('aria-pressed', String(chosen));
             });
             updateRoleSkillUI();
+            updateBuyShopUI();
+            updateUtilityButtons();
         }));
         function showRoleSkillNotice(message) {
             roleSkillNotice.textContent = message;
@@ -4690,11 +4696,17 @@
             if (grenadeButton) grenadeButton.textContent = compactUtilityLabels ? 'G\\n×' + grenadeCharges : 'GRENADE ×' + grenadeCharges;
             if (smokeButton) smokeButton.style.whiteSpace = compactUtilityLabels ? 'pre-line' : 'nowrap';
             if (grenadeButton) grenadeButton.style.whiteSpace = compactUtilityLabels ? 'pre-line' : 'nowrap';
-            if (smokeButton) smokeButton.disabled = smokeCharges <= 0;
-            if (grenadeButton) grenadeButton.disabled = grenadeCharges <= 0;
+            if (smokeButton) {
+                smokeButton.style.display = selectedRole === 'controller' ? '' : 'none';
+                smokeButton.disabled = selectedRole !== 'controller' || smokeCharges <= 0;
+            }
+            if (grenadeButton) {
+                grenadeButton.style.display = selectedRole === 'sentinel' ? '' : 'none';
+                grenadeButton.disabled = selectedRole !== 'sentinel' || grenadeCharges <= 0;
+            }
         }
         function deploySmoke() {
-            if (!gameStarted || isPaused || buyPhaseActive || smokeCharges <= 0) return;
+            if (!gameStarted || isPaused || buyPhaseActive || selectedRole !== 'controller' || smokeCharges <= 0) return;
             smokeCharges--;
             const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
             const pos = playerPos.clone().add(forward.multiplyScalar(8));
@@ -4709,7 +4721,7 @@
             showRoleSkillNotice('スモーク展開！');
         }
         function useGrenade() {
-            if (!gameStarted || isPaused || buyPhaseActive || grenadeCharges <= 0 || (roundModeActive && !playerRoundAlive)) return;
+            if (!gameStarted || isPaused || buyPhaseActive || selectedRole !== 'sentinel' || grenadeCharges <= 0 || (roundModeActive && !playerRoundAlive)) return;
             grenadeCharges--;
             const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
             const start = camera.getWorldPosition(new THREE.Vector3());
