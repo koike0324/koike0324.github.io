@@ -5612,12 +5612,16 @@
                 }
             }
             if(bombModeActive&&bombPlanted&&!bombResolved&&playerTeam==='attackers'&&!isPaused&&!roundTransition){
-                const defendersAlive=dummies.some(d=>d.isAlive&&d.team==='defenders');
                 const site=bombSites[bombSiteIndex];
+                // CPUが実際に爆弾の近くへ到達している間だけ解除を進める。
+                const defuser=dummies.find(d=>d.isAlive&&d.team==='defenders'&&site&&Math.hypot(d.group.position.x-site.x,d.group.position.z-site.z)<=3.5);
                 const playerGuarding=site&&Math.hypot(playerPos.x-site.x,playerPos.z-site.z)<10;
-                if(defendersAlive&&!playerGuarding){
+                if(defuser&&!playerGuarding){
                     bombCpuDefuseRemaining=Math.max(0,bombCpuDefuseRemaining-delta);
                     if(bombCpuDefuseRemaining<=0)finishBombRound('defenders','防衛CPUが爆弾を解除！');
+                }else{
+                    // 爆弾付近に解除担当CPUがいない、または攻撃側が守っている場合は進行を停止。
+                    bombCpuDefuseRemaining=15;
                 }
             }
             if(bombModeActive&&bombPlanted&&!bombResolved&&!isPaused&&!roundTransition){
