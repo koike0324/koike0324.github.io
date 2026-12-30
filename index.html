@@ -1825,6 +1825,10 @@
                 cpuWeapon: 'rifle',
                 // プレイヤーと同じ4ロールからランダムで1つ選ぶ
                 cpuSkill: ['duelist','initiator','sentinel','controller'][Math.floor(Math.random() * 4)],
+                cpuCredits: 3000,
+                cpuPrimarySkillPurchased: false,
+                cpuUtilityCharges: 0,
+                cpuUtilityCooldown: 0,
                 skillCooldown: 3 + Math.random() * 5,
                 rushTimer: 0,
                 scanTimer: 0,
@@ -1872,34 +1876,46 @@
         function configureCpuLoadout(dummy) {
             const patterns = ['assault','flanker','marksman','breacher','support','skirmisher'];
             const pattern = patterns[Math.abs(dummy.aiSlot || 0) % patterns.length];
-            const loadout = CPU_LOADOUTS[pattern];
-            const weaponStats = weapons[loadout.weapon] || weapons.rifle;
+            const preferred = CPU_LOADOUTS[pattern];
+            if (!Number.isFinite(dummy.cpuCredits)) dummy.cpuCredits = 3000;
+            const weaponOrder = [preferred.weapon, 'rifle', 'shotgun', 'pistol', 'sniper'];
+            const affordableWeapon = [...new Set(weaponOrder)].find(id => (WEAPON_PRICES[id] || 0) <= dummy.cpuCredits) || 'pistol';
+            const weaponId = affordableWeapon;
+            const weaponStats = weapons[weaponId] || weapons.pistol;
+            dummy.cpuCredits = Math.max(0, dummy.cpuCredits - (WEAPON_PRICES[weaponId] || 0));
             dummy.attackPattern = pattern;
-            dummy.cpuWeapon = loadout.weapon;
+            dummy.cpuWeapon = weaponId;
             dummy.cpuWeaponStats = {
-                weapon: loadout.weapon,
+                weapon: weaponId,
                 damage: weaponStats.damage,
                 interval: weaponStats.fireRate,
                 range: weaponStats.range,
                 spreadAngle: weaponStats.spreadAngle,
-                hitRadius: loadout.hitRadius
+                hitRadius: preferred.hitRadius
             };
-            // いったん全パーツを隠し、武器に必要な形だけ表示
+            // CPUもクレジットで専用スキルと2つ目のスキルを購入する。
+            dummy.cpuPrimarySkillPurchased = dummy.cpuCredits >= 1500;
+            if (dummy.cpuPrimarySkillPurchased) dummy.cpuCredits -= 1500;
+            const utilityByRole = { duelist:400, initiator:400, sentinel:500, controller:300 };
+            const utilityCost = utilityByRole[dummy.cpuSkill] || 99999;
+            dummy.cpuUtilityCharges = dummy.cpuCredits >= utilityCost ? 1 : 0;
+            if (dummy.cpuUtilityCharges) dummy.cpuCredits -= utilityCost;
+            // 武器モデルを購入した武器に合わせる。
             dummy.gunBody.visible = true;
             dummy.gunBarrel.visible = true;
             dummy.gunGrip.visible = true;
-            dummy.gunStock.visible = dummy.cpuWeapon === 'rifle' || dummy.cpuWeapon === 'sniper';
-            dummy.gunScope.visible = dummy.cpuWeapon === 'sniper';
-            dummy.gunPump.visible = dummy.cpuWeapon === 'shotgun';
-            if (dummy.cpuWeapon === 'pistol') {
+            dummy.gunStock.visible = weaponId === 'rifle' || weaponId === 'sniper';
+            dummy.gunScope.visible = weaponId === 'sniper';
+            dummy.gunPump.visible = weaponId === 'shotgun';
+            if (weaponId === 'pistol') {
                 dummy.gunBody.scale.set(0.82, 0.82, 0.68);
                 dummy.gunBarrel.scale.set(0.8, 0.8, 0.72);
                 dummy.gunBarrel.position.z = 0.68;
-            } else if (dummy.cpuWeapon === 'rifle') {
+            } else if (weaponId === 'rifle') {
                 dummy.gunBody.scale.set(1, 1, 1.35);
                 dummy.gunBarrel.scale.set(1, 1, 1.45);
                 dummy.gunBarrel.position.z = 0.91;
-            } else if (dummy.cpuWeapon === 'sniper') {
+            } else if (weaponId === 'sniper') {
                 dummy.gunBody.scale.set(1.05, 0.9, 1.8);
                 dummy.gunBarrel.scale.set(1, 1, 2.15);
                 dummy.gunBarrel.position.z = 1.08;
@@ -1908,7 +1924,7 @@
                 dummy.gunBarrel.scale.set(1.35, 1.35, 0.8);
                 dummy.gunBarrel.position.z = 0.72;
             }
-            dummy.attackTimer = 0.5 + Math.random() * loadout.interval;
+            dummy.attackTimer = 0.5 + Math.random() * weaponStats.fireRate;
         }
 
         // 3エリアの範囲。プレイヤーはこの外周を越えられない
@@ -1984,7 +2000,6 @@
             const pos = findAreaCenterSpawn(area, 1.2) || findOpenPosition(1.2);
             const dummy = createDummy(pos.x, pos.z);
             dummy.aiSlot = index;
-            configureCpuLoadout(dummy);
             dummy.group.position.y = getGroundHeightAt(pos.x,pos.z);
             dummy.area = area;
             dummy.spawnCenter = pos;
@@ -3553,7 +3568,56 @@
                         dummy.skillCooldown = roleDefinitions.controller.cooldown;
                     }
                 }
-                const cpuStats = dummy.cpuWeaponStats || CPU_LOADOUTS.assault;
+                // 購入済みの2つ目のスキルを、敵・味方CPUが状況に応じて使用する。
+                dummy.cpuUtilityCooldown = Math.max(0, (dummy.cpuUtilityCooldown || 0) - delta);
+                if (roundModeActive && dummy.cpuUtilityCharges > 0 && dummy.cpuUtilityCooldown <= 0 && hasTarget && targetVisible && Math.random() < delta * 0.65) {
+                    if (dummy.cpuSkill === 'duelist') {
+                        // フラッシュ：近距離の敵CPUの視界を一時的に遮る。
+                        for (const enemy of dummies) {
+                            if (enemy !== dummy && enemy.isAlive && enemy.team !== dummy.team &&
+                                Math.hypot(enemy.group.position.x - targetX, enemy.group.position.z - targetZ) <= 11) {
+                                enemy.flashBlindTimer = Math.max(enemy.flashBlindTimer || 0, 2.2);
+                            }
+                        }
+                    } else if (dummy.cpuSkill === 'initiator') {
+                        // 索敵トラップ：敵の位置を短時間記憶し、味方CPUにも共有する。
+                        for (const enemy of dummies) {
+                            if (enemy !== dummy && enemy.isAlive && enemy.team !== dummy.team &&
+                                Math.hypot(enemy.group.position.x - targetX, enemy.group.position.z - targetZ) <= 7) {
+                                enemy.lastKnownTarget = { x: enemy.group.position.x, z: enemy.group.position.z };
+                                enemy.targetMemoryTimer = Math.max(enemy.targetMemoryTimer || 0, 4);
+                                enemy.searchElapsed = 0;
+                            }
+                        }
+                    } else if (dummy.cpuSkill === 'sentinel') {
+                        // グレネード：目標付近の敵CPUに範囲ダメージ。
+                        for (const enemy of dummies) {
+                            if (enemy !== dummy && enemy.isAlive && enemy.team !== dummy.team &&
+                                Math.hypot(enemy.group.position.x - targetX, enemy.group.position.z - targetZ) <= 5.5) {
+                                enemy.health = Math.max(0, enemy.health - 40);
+                                enemy.hitFlashTimer = enemy.hitFlashDuration;
+                                if (enemy.health <= 0) {
+                                    dummy.cpuCredits = Math.min(12000, (dummy.cpuCredits || 0) + 200);
+                                    if (bombModeActive && bombCarrier === enemy) dropBombAt(enemy.group.position.x, enemy.group.position.z);
+                                    enemy.isAlive = false;
+                                    enemy.respawnTimer = Infinity;
+                                    enemy.group.visible = false;
+                                }
+                            }
+                        }
+                    } else if (dummy.cpuSkill === 'controller') {
+                        // スモーク：目標との間に短時間の煙幕を置く。
+                        const smokeX = dummy.group.position.x + dx / Math.max(1, distanceToPlayer) * Math.min(8, distanceToPlayer * 0.45);
+                        const smokeZ = dummy.group.position.z + dz / Math.max(1, distanceToPlayer) * Math.min(8, distanceToPlayer * 0.45);
+                        const smoke = new THREE.Mesh(new THREE.SphereGeometry(3.8, 12, 10), new THREE.MeshBasicMaterial({color:0x20242b, depthWrite:true}));
+                        smoke.position.set(smokeX, Math.max(2.5, getGroundHeightAt(smokeX, smokeZ) + 2.5), smokeZ);
+                        scene.add(smoke);
+                        setTimeout(() => { scene.remove(smoke); smoke.geometry.dispose(); smoke.material.dispose(); }, 3500);
+                    }
+                    dummy.cpuUtilityCharges--;
+                    dummy.cpuUtilityCooldown = 18;
+                }
+                                const cpuStats = dummy.cpuWeaponStats || CPU_LOADOUTS.assault;
                 const aimingAtPlayer = targetVisible && distanceToPlayer <= cpuStats.range;
 
                 // 3対3ではCPU同士も敵チームを狙い、倒されたCPUは次ラウンドまで復帰しない
@@ -3599,6 +3663,7 @@
                                     if (targetDummy.health <= 0) {
                                         if(bombModeActive&&bombCarrier===targetDummy)dropBombAt(targetDummy.group.position.x,targetDummy.group.position.z);
                                         dropWeaponAt(targetDummy.cpuWeapon || 'rifle', targetDummy.group.position.x, targetDummy.group.position.z);
+                                        dummy.cpuCredits = Math.min(12000, (dummy.cpuCredits || 0) + 200);
                                         targetDummy.isAlive = false;
                                         targetDummy.respawnTimer = Infinity;
                                         targetDummy.group.visible = false;
@@ -4071,6 +4136,8 @@
                     dummy.body.material.emissiveIntensity = 0;
                 }
 
+                // 敵CPUのHPバーは非表示。味方CPUのHPバーだけ表示する。
+                if (dummy.healthBar) dummy.healthBar.visible = Boolean(roundModeActive && dummy.team === playerTeam);
                 // ヘルスバーは一度だけ作り、体力が変わったときだけテクスチャを更新する
                 if (!dummy.healthBarCanvas) {
                     dummy.healthBarCanvas = document.createElement('canvas');
@@ -4694,6 +4761,7 @@
                 dummy.group.position.set(p.x,getGroundHeightAt(p.x,p.z),p.z);
                 dummy.group.visible=true; dummy.group.scale.set(1,1,1);
                 dummy.isAlive=true; dummy.health=dummy.maxHealth; dummy.respawnTimer=0;
+                configureCpuLoadout(dummy);
                 dummy.hitFlashTimer=0; dummy.renderedHealth=-1;
                 dummy.attackTimer=1.1+Math.random()*1.2; dummy.attackPose=0; dummy.shootPoseTimer=0;
                 dummy.group.rotation.set(0,Math.random()*Math.PI*2,0);
@@ -4720,11 +4788,11 @@
             overtimeActive=false;
             overtimeLastWinner=null; overtimeWinStreak=0; matchOver=false;
             roundBanner.style.display='none';
+            for (const cpu of dummies) { cpu.cpuCredits = 3000; cpu.cpuUtilityCharges = 0; cpu.cpuPrimarySkillPurchased = false; }
             while(dummies.length<selectedCpuCount+1) {
                 const p=findOpenPosition(2.2);
                 const cpu=createDummy(p.x,p.z);
                 cpu.area='city'; cpu.spawnCenter=p; cpu.aiSlot=dummies.length;
-                configureCpuLoadout(cpu);
                 dummies.push(cpu);
             }
             assignRoundTeams();
@@ -4750,11 +4818,19 @@
             spectatorRespawnTimer = roundModeActive ? 0 : 8;
         }
 
+        function awardCpuRoundCredits(winner) {
+            for (const cpu of dummies) {
+                if (cpu.aiSlot >= selectedCpuCount + 1) continue;
+                cpu.cpuCredits = Math.min(12000, (cpu.cpuCredits || 0) + (cpu.team === winner ? 3000 : 1900));
+            }
+        }
+
         function finishBombRound(winner,message){
             if(!roundModeActive||roundTransition||matchOver)return;
             clearDroppedWeaponPickups();
             bombResolved=true;bombPlanted=false;bombActionBusy=false;removeBombDevice();
             const roundWon=winner===playerTeam;
+            awardCpuRoundCredits(winner);
             credits+=roundWon?3000:1900;
             if(winner==='attackers')attackScore++;else defenseScore++;
             if(roundWon)playerMatchScore++;else opponentMatchScore++;
@@ -4814,6 +4890,7 @@
             }
             clearDroppedWeaponPickups();
             const roundWon = winner === playerTeam;
+            awardCpuRoundCredits(winner);
             credits += roundWon ? 3000 : 1900;
             if(winner==='attackers') attackScore++; else defenseScore++;
             if(roundWon) playerMatchScore++; else opponentMatchScore++;
