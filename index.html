@@ -1169,7 +1169,7 @@
             padding: 3px !important;
             border-radius: 50% !important;
             box-sizing: border-box !important;
-            display: flex !important;
+            display: flex;
             align-items: center !important;
             justify-content: center !important;
             text-align: center !important;
@@ -1184,6 +1184,14 @@
 
         /* 四角いQスキル状態パネルはPCのみ。タッチ画面は丸型スキルボタンを使用 */
         html.mobile-layout #role-skill-cooldown-hud {
+            display: none !important;
+        }
+
+        /* ロール別の2つ目スキルは選択ロールのボタンだけ表示する */
+        html.mobile-layout #use-smoke-button[style*="display: none"],
+        html.mobile-layout #use-grenade-button[style*="display: none"],
+        html.mobile-layout #use-trap-button[style*="display: none"],
+        html.mobile-layout #use-flash-button[style*="display: none"] {
             display: none !important;
         }
 </style>
@@ -4113,7 +4121,7 @@
                     Math.sin(desiredYaw - rotationBeforeAi),
                     Math.cos(desiredYaw - rotationBeforeAi)
                 );
-                const turnRate = chasing ? 5.5 : 1.35; // rad/sec
+                const turnRate = chasing ? 2.1 : 0.8; // rad/sec: 戦闘中も旋回を滑らかに
                 const maxYawStep = turnRate * Math.max(0, Math.min(delta, 0.05));
                 dummy.group.rotation.y = rotationBeforeAi + Math.max(-maxYawStep, Math.min(maxYawStep, yawDelta));
 
