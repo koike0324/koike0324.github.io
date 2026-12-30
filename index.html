@@ -3429,51 +3429,77 @@
                     continue;
                 }
 
-                let targetDummy = null;
-                let targetIsPlayer = false;
-                let targetObject = null;
-                if (roundModeActive) {
-                    const candidates = dummies.filter(other =>
-                        other !== dummy && other.isAlive && other.team !== dummy.team
-                    ).map(other => ({ object: other, x: other.group.position.x, z: other.group.position.z, isPlayer: false }));
-                    if (dummy.team !== playerTeam && playerRoundAlive) {
-                        candidates.push({ object: null, x: playerPos.x, z: playerPos.z, isPlayer: true });
-                    }
-                    // 見えている敵を優先し、見失った直後は最後に見た位置を短時間だけ追う
-                    const visible = candidates
-                        .filter(t => canCpuSeeTarget(dummy, t.object, t.isPlayer ? playerPos : null))
-                        .sort((a,b) =>
-                            Math.hypot(a.x-dummy.group.position.x,a.z-dummy.group.position.z) -
-                            Math.hypot(b.x-dummy.group.position.x,b.z-dummy.group.position.z)
-                        );
-                    if (visible.length) {
-                        targetObject = visible[0].object;
-                        targetDummy = targetObject;
-                        targetIsPlayer = visible[0].isPlayer;
-                        dummy.lastKnownTarget = { x: visible[0].x, z: visible[0].z };
-                        dummy.targetMemoryTimer = 2.8;
-                        dummy.searchElapsed = 0;
-                        dummy.searchTarget = null;
-                    } else if (dummy.lastKnownTarget && dummy.targetMemoryTimer > 0) {
-                        dummy.targetMemoryTimer = Math.max(0, dummy.targetMemoryTimer - delta);
+                // 高負荷な視界・遮蔽物判定は約8Hzに制限し、移動と射撃は毎フレーム継続する。
+                if ((dummy.aiSenseTimer || 0) <= 0) {
+                    dummy.aiSenseTimer = 0.12;
+                    let sensedTargetDummy = null;
+                    let sensedTargetIsPlayer = false;
+                    let sensedTargetObject = null;
+                    if (roundModeActive) {
+                        const candidates = [];
+                        for (const other of dummies) {
+                            if (other !== dummy && other.isAlive && other.team !== dummy.team) {
+                                candidates.push({ object: other, x: other.group.position.x, z: other.group.position.z, isPlayer: false });
+                            }
+                        }
+                        if (dummy.team !== playerTeam && playerRoundAlive) {
+                            candidates.push({ object: null, x: playerPos.x, z: playerPos.z, isPlayer: true });
+                        }
+                        let nearestVisible = null;
+                        let nearestDistanceSq = Infinity;
+                        for (const candidate of candidates) {
+                            if (!canCpuSeeTarget(dummy, candidate.object, candidate.isPlayer ? playerPos : null)) continue;
+                            const vx = candidate.x - dummy.group.position.x;
+                            const vz = candidate.z - dummy.group.position.z;
+                            const distanceSq = vx * vx + vz * vz;
+                            if (distanceSq < nearestDistanceSq) {
+                                nearestDistanceSq = distanceSq;
+                                nearestVisible = candidate;
+                            }
+                        }
+                        if (nearestVisible) {
+                            sensedTargetObject = nearestVisible.object;
+                            sensedTargetDummy = sensedTargetObject;
+                            sensedTargetIsPlayer = nearestVisible.isPlayer;
+                            dummy.lastKnownTarget = { x: nearestVisible.x, z: nearestVisible.z };
+                            dummy.targetMemoryTimer = 2.8;
+                            dummy.searchElapsed = 0;
+                            dummy.searchTarget = null;
+                        } else if (dummy.lastKnownTarget && dummy.targetMemoryTimer > 0) {
+                            dummy.targetMemoryTimer = Math.max(0, dummy.targetMemoryTimer - 0.12);
+                        } else {
+                            dummy.lastKnownTarget = null;
+                        }
                     } else {
-                        dummy.lastKnownTarget = null;
+                        const playerVisible = !playerDeathPending && canCpuSeeTarget(dummy, null, playerPos);
+                        sensedTargetIsPlayer = playerVisible;
+                        if (playerVisible) {
+                            dummy.lastKnownTarget = { x: playerPos.x, z: playerPos.z };
+                            dummy.targetMemoryTimer = 2.8;
+                            dummy.searchElapsed = 0;
+                            dummy.searchTarget = null;
+                        } else if (dummy.lastKnownTarget && dummy.targetMemoryTimer > 0) {
+                            dummy.targetMemoryTimer = Math.max(0, dummy.targetMemoryTimer - 0.12);
+                        } else {
+                            dummy.lastKnownTarget = null;
+                        }
                     }
+                    dummy.cachedTargetDummy = sensedTargetDummy;
+                    dummy.cachedTargetIsPlayer = sensedTargetIsPlayer;
+                    dummy.cachedTargetVisible = Boolean(sensedTargetIsPlayer || sensedTargetDummy);
                 } else {
-                    // 通常戦では、プレイヤーが視界に入ったときだけ位置を記憶する
-                    const playerVisible = !playerDeathPending && canCpuSeeTarget(dummy, null, playerPos);
-                    targetIsPlayer = playerVisible;
-                    if (playerVisible) {
-                        dummy.lastKnownTarget = { x: playerPos.x, z: playerPos.z };
-                        dummy.targetMemoryTimer = 2.8;
-                        dummy.searchElapsed = 0;
-                        dummy.searchTarget = null;
-                    } else if (dummy.lastKnownTarget && dummy.targetMemoryTimer > 0) {
-                        dummy.targetMemoryTimer = Math.max(0, dummy.targetMemoryTimer - delta);
-                    } else {
-                        dummy.lastKnownTarget = null;
-                    }
+                    dummy.aiSenseTimer -= delta;
                 }
+                let targetDummy = dummy.cachedTargetDummy || null;
+                let targetIsPlayer = Boolean(dummy.cachedTargetIsPlayer && !playerDeathPending);
+                if (targetDummy && !targetDummy.isAlive) {
+                    targetDummy = null;
+                    targetIsPlayer = false;
+                    dummy.cachedTargetDummy = null;
+                    dummy.cachedTargetIsPlayer = false;
+                    dummy.cachedTargetVisible = false;
+                }
+                let targetObject = targetDummy;
                 const hasTarget = Boolean(targetIsPlayer || targetDummy || dummy.lastKnownTarget);
                 const targetX = targetDummy ? targetDummy.group.position.x :
                     targetIsPlayer ? playerPos.x :
@@ -3484,9 +3510,7 @@
                 const dx = targetX - dummy.group.position.x;
                 const dz = targetZ - dummy.group.position.z;
                 const distanceToPlayer = Math.hypot(dx, dz);
-                const targetVisible = hasTarget && (targetIsPlayer || !!targetDummy)
-                    ? canCpuSeeTarget(dummy, targetDummy, targetIsPlayer ? playerPos : null)
-                    : false;
+                const targetVisible = Boolean(dummy.cachedTargetVisible && (targetIsPlayer || !!targetDummy));
                 const chasing = hasTarget && distanceToPlayer < 48;
 
                 // プレイヤーと同じロールスキルをCPUも自動発動する。
