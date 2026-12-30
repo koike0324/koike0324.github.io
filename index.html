@@ -3656,8 +3656,10 @@
                             if (landedPellets > 0) {
                                 const dealtDamage = Math.max(1, Math.round(totalDamage * landedPellets / pelletCount));
                                 if (targetIsPlayer) {
+                                    const playerWasAlive = playerHP > 0;
                                     applyPlayerDamage(dealtDamage);
                                     showDamageDirection(dummy.group.position);
+                                    if (playerWasAlive && playerHP <= 0) dummy.cpuCredits = Math.min(12000, (dummy.cpuCredits || 0) + 200);
                                     if (playerHP <= 0 && !playerDeathPending) handlePlayerRoundDeath();
                                 } else if (targetDummy && targetDummy.isAlive) {
                                     targetDummy.health = Math.max(0, targetDummy.health - dealtDamage);
