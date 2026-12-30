@@ -2109,7 +2109,7 @@
         const droppedWeaponPickupButton = document.createElement('button');
         droppedWeaponPickupButton.id = 'dropped-weapon-pickup-button';
         droppedWeaponPickupButton.textContent = '武器を拾う';
-        droppedWeaponPickupButton.style.cssText = 'display:none;position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100100;padding:13px 24px;border:2px solid #fff;border-radius:12px;background:#d5a72d;color:#111;font-size:16px;font-weight:900;box-shadow:0 3px 12px #0009;touch-action:manipulation;';
+        droppedWeaponPickupButton.style.cssText = 'display:none;position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;pointer-events:auto;padding:13px 24px;border:2px solid #fff;border-radius:12px;background:#d5a72d;color:#111;font-size:16px;font-weight:900;box-shadow:0 3px 12px #0009;touch-action:manipulation;';
         document.body.appendChild(droppedWeaponPickupButton);
         function removeDroppedWeapon(item){
             scene.remove(item.mesh);item.mesh.geometry.dispose();item.mesh.material.dispose();
@@ -2130,7 +2130,8 @@
             nearbyDroppedWeapon=null;droppedWeaponPickupButton.style.display='none';
             showRoleSkillNotice(WEAPON_NAMES[item.id]+'を拾った！');
         }
-        droppedWeaponPickupButton.addEventListener('click',()=>pickupDroppedWeapon(nearbyDroppedWeapon));
+        droppedWeaponPickupButton.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(e.button!==undefined&&e.button!==0)return;pickupDroppedWeapon(nearbyDroppedWeapon);},{capture:true});
+        droppedWeaponPickupButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();pickupDroppedWeapon(nearbyDroppedWeapon);},{capture:true});
         function dropWeaponAt(id, x, z, lockUntilPlayerLeaves = false) {
             if (!weapons[id]) return;
             const mesh = new THREE.Mesh(
@@ -2148,13 +2149,13 @@
             ownedWeapons = new Set();
         }
         function updateDroppedWeaponPickups() {
-            const now=performance.now();let nearest=null;let nearestDistance=2.5;
+            const now=performance.now();let nearest=null;let nearestDistance=3.5;
             for(const item of [...droppedWeaponPickups]){
                 item.mesh.rotation.y+=0.008;
                 const distance=Math.hypot(item.mesh.position.x-playerPos.x,item.mesh.position.z-playerPos.z);
                 if(now>item.expires){removeDroppedWeapon(item);continue;}
                 if(!item.lockUntilPlayerLeaves&&distance<nearestDistance&&!ownedWeapons.has(item.id)){nearest=item;nearestDistance=distance;}
-                if(distance>=2.5)item.lockUntilPlayerLeaves=false;
+                if(distance>=3.5)item.lockUntilPlayerLeaves=false;
             }
             nearbyDroppedWeapon=nearest;
             if(nearest){droppedWeaponPickupButton.textContent='拾う：'+WEAPON_NAMES[nearest.id];droppedWeaponPickupButton.style.display='block';}
