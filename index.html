@@ -1899,6 +1899,7 @@
             const utilityByRole = { duelist:400, initiator:400, sentinel:500, controller:300 };
             const utilityCost = utilityByRole[dummy.cpuSkill] || 99999;
             dummy.cpuUtilityCharges = dummy.cpuCredits >= utilityCost ? 1 : 0;
+            dummy.cpuUtilityCooldown = 0;
             if (dummy.cpuUtilityCharges) dummy.cpuCredits -= utilityCost;
             // 武器モデルを購入した武器に合わせる。
             dummy.gunBody.visible = true;
@@ -2000,6 +2001,7 @@
             const pos = findAreaCenterSpawn(area, 1.2) || findOpenPosition(1.2);
             const dummy = createDummy(pos.x, pos.z);
             dummy.aiSlot = index;
+            configureCpuLoadout(dummy);
             dummy.group.position.y = getGroundHeightAt(pos.x,pos.z);
             dummy.area = area;
             dummy.spawnCenter = pos;
@@ -3534,7 +3536,7 @@
                 const chasing = hasTarget && distanceToPlayer < 48;
 
                 // プレイヤーと同じロールスキルをCPUも自動発動する。
-                if (roundModeActive && dummy.skillCooldown <= 0) {
+                if (roundModeActive && dummy.cpuPrimarySkillPurchased && dummy.skillCooldown <= 0) {
                     const canTrigger = Math.random() < delta * 0.85;
                     if (dummy.cpuSkill === 'duelist' && canTrigger && hasTarget && distanceToPlayer > 7) {
                         // ラッシュ：短時間だけ前方へ素早く踏み込む
@@ -4159,6 +4161,7 @@
                     dummy.group.add(dummy.healthBar);
                     dummy.renderedHealth = -1;
                 }
+                dummy.healthBar.visible = Boolean(roundModeActive && dummy.team === playerTeam);
 
                 if (dummy.renderedHealth !== dummy.health) {
                     const healthPercent = Math.max(0, Math.min(1, dummy.health / dummy.maxHealth));
