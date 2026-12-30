@@ -3401,6 +3401,7 @@
         function updateDummies(delta) {
             if (trainingMode || onlineBattleActive) return;
             for (const dummy of dummies) {
+                const rotationBeforeAi = dummy.group.rotation.y;
                 dummy.skillCooldown = Math.max(0, (dummy.skillCooldown || 0) - delta);
                 dummy.rushTimer = Math.max(0, (dummy.rushTimer || 0) - delta);
                 dummy.scanTimer = Math.max(0, (dummy.scanTimer || 0) - delta);
@@ -4031,6 +4032,16 @@
                     else if (didMove && !aimingAtPlayer) dummy.group.rotation.y = moveDir;
                 }
                 if (aimingAtPlayer) dummy.group.rotation.y = Math.atan2(dx, dz);
+
+                // 索敵・巡回時の首振りを角速度制限で滑らかにする。戦闘中の照準追従は速さを維持。
+                const desiredYaw = dummy.group.rotation.y;
+                const yawDelta = Math.atan2(
+                    Math.sin(desiredYaw - rotationBeforeAi),
+                    Math.cos(desiredYaw - rotationBeforeAi)
+                );
+                const turnRate = chasing ? 5.5 : 1.35; // rad/sec
+                const maxYawStep = turnRate * Math.max(0, Math.min(delta, 0.05));
+                dummy.group.rotation.y = rotationBeforeAi + Math.max(-maxYawStep, Math.min(maxYawStep, yawDelta));
 
                 dummy.group.position.y = getGroundHeightAt(dummy.group.position.x,dummy.group.position.z);
                 const walkCycle = (Date.now() * 0.01) % (Math.PI * 2);
