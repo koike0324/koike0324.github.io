@@ -4387,9 +4387,10 @@
         let bombDevice = null;
         let bombCarrier = null;
         let bombPickupMesh = null;
+        // 設置可能範囲はマップ上のA/Bサイト床マークと一致させる。
         const bombSites = [
-            {name:'A',x:150,z:-137},
-            {name:'B',x:47,z:-137}
+            {name:'A',x:150,z:-137,halfWidth:15.5,halfDepth:13.5},
+            {name:'B',x:98,z:-143,halfWidth:14,halfDepth:10}
         ];
         const bombHud = document.getElementById('bomb-objective-hud');
         const bombInteractButton = document.getElementById('bomb-interact-button');
@@ -4436,13 +4437,14 @@
                 bombInteractButton.style.display='none';
             }
         }
-        function nearestBombSite(){
-            let best=null;
+        function bombSiteAt(x,z){
             for(let i=0;i<bombSites.length;i++){
-                const site=bombSites[i],distance=Math.hypot(playerPos.x-site.x,playerPos.z-site.z);
-                if(!best||distance<best.distance)best={site,index:i,distance};
+                const site=bombSites[i];
+                if(Math.abs(x-site.x)<=site.halfWidth && Math.abs(z-site.z)<=site.halfDepth){
+                    return {site,index:i};
+                }
             }
-            return best;
+            return null;
         }
         function createBombDevice(site){
             removeBombDevice();
@@ -4460,9 +4462,8 @@
             if(playerTeam==='attackers'&&!bombPlanted){
                 if(bombCarrier!=='player'){showRoleSkillNotice('爆弾を持っている人だけ設置できます');return;}
                 const placement={x:playerPos.x,z:playerPos.z};
-                const placementSite=nearestBombSite();
-                const bombSiteRadius=22;
-                if(!placementSite||placementSite.distance>bombSiteRadius){
+                const placementSite=bombSiteAt(placement.x,placement.z);
+                if(!placementSite){
                     showRoleSkillNotice('爆弾はAサイトまたはBサイトの範囲内にしか設置できません');
                     return;
                 }
@@ -4471,8 +4472,8 @@
                 setTimeout(()=>{
                     bombActionBusy=false;
                     if(!roundModeActive||!bombModeActive||bombPlanted||!playerRoundAlive||Math.hypot(playerPos.x-placement.x,playerPos.z-placement.z)>2.5)return;
-                    const currentSite=nearestBombSite();
-                    if(!currentSite||currentSite.distance>bombSiteRadius){
+                    const currentSite=bombSiteAt(playerPos.x,playerPos.z);
+                    if(!currentSite){
                         showRoleSkillNotice('サイトの外に出たため設置を中断しました');
                         updateBombHud();
                         return;
