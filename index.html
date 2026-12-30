@@ -4460,13 +4460,25 @@
             if(playerTeam==='attackers'&&!bombPlanted){
                 if(bombCarrier!=='player'){showRoleSkillNotice('爆弾を持っている人だけ設置できます');return;}
                 const placement={x:playerPos.x,z:playerPos.z};
+                const placementSite=nearestBombSite();
+                const bombSiteRadius=22;
+                if(!placementSite||placementSite.distance>bombSiteRadius){
+                    showRoleSkillNotice('爆弾はAサイトまたはBサイトの範囲内にしか設置できません');
+                    return;
+                }
                 bombActionBusy=true;bombInteractButton.disabled=true;
-                showRoleSkillNotice('この場所に爆弾を設置中…');
+                showRoleSkillNotice('サイト内で爆弾を設置中…');
                 setTimeout(()=>{
                     bombActionBusy=false;
                     if(!roundModeActive||!bombModeActive||bombPlanted||!playerRoundAlive||Math.hypot(playerPos.x-placement.x,playerPos.z-placement.z)>2.5)return;
-                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombCpuDefuseRemaining=15;bombSiteIndex=-1;bombPosition={x:placement.x,z:placement.z};setBombCarrier(null);removeBombPickup();
-                    createBombDevice(bombPosition);showRoleSkillNotice('爆弾を設置した！40秒以内に守り切ろう');updateBombHud();
+                    const currentSite=nearestBombSite();
+                    if(!currentSite||currentSite.distance>bombSiteRadius){
+                        showRoleSkillNotice('サイトの外に出たため設置を中断しました');
+                        updateBombHud();
+                        return;
+                    }
+                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombCpuDefuseRemaining=15;bombSiteIndex=placementSite.index;bombPosition={x:placement.x,z:placement.z};setBombCarrier(null);removeBombPickup();
+                    createBombDevice(bombPosition);showRoleSkillNotice('サイト内に爆弾を設置した！40秒以内に守り切ろう');updateBombHud();
                 },3000);
             }else if(playerTeam==='defenders'&&bombPlanted){
                 const site=bombPosition;
