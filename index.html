@@ -1878,11 +1878,12 @@
             const pattern = patterns[Math.abs(dummy.aiSlot || 0) % patterns.length];
             const preferred = CPU_LOADOUTS[pattern];
             if (!Number.isFinite(dummy.cpuCredits)) dummy.cpuCredits = 3000;
+            const cpuWeaponPrices = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
             const weaponOrder = [preferred.weapon, 'rifle', 'shotgun', 'pistol', 'sniper'];
-            const affordableWeapon = [...new Set(weaponOrder)].find(id => (WEAPON_PRICES[id] || 0) <= dummy.cpuCredits) || 'pistol';
+            const affordableWeapon = [...new Set(weaponOrder)].find(id => (cpuWeaponPrices[id] || 0) <= dummy.cpuCredits) || 'pistol';
             const weaponId = affordableWeapon;
             const weaponStats = weapons[weaponId] || weapons.pistol;
-            dummy.cpuCredits = Math.max(0, dummy.cpuCredits - (WEAPON_PRICES[weaponId] || 0));
+            dummy.cpuCredits = Math.max(0, dummy.cpuCredits - (cpuWeaponPrices[weaponId] || 0));
             dummy.attackPattern = pattern;
             dummy.cpuWeapon = weaponId;
             dummy.cpuWeaponStats = {
