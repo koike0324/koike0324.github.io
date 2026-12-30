@@ -1946,42 +1946,42 @@
         // エリア中央を基準に、障害物に重ならない最も近い地点を探す
         function findAreaCenterSpawn(area, margin = 1.2) {
             const b = AREA_BOUNDS[area];
-            // CPUダミーは中央の高架・建物群を避け、都会エリア西端の平地を基準に出現
             const centerX = area === 'city' ? 31 : b.centerX;
             const centerZ = area === 'city' ? -92 : b.centerZ;
             const isSafeGround = (x, z) => {
                 if (x < b.minX + margin || x > b.maxX - margin || z < b.minZ + margin || z > b.maxZ - margin) return false;
                 const groundY = getGroundHeightAt(x, z);
-                // 高架・坂・高台の下側や内部に出ないよう、平地だけを候補にする
-                return groundY <= 0.08 && !checkCollision(x, z, margin, groundY, groundY + 2.35);
+                return groundY <= 0.08 && !checkCollision(x, z, margin, groundY + 0.05, groundY + 2.35);
             };
-            for (let radius = 0; radius <= 48; radius += 2) {
-                for (let dx = -radius; dx <= radius; dx += 2) {
+            // 中央付近を細かく検索し、壁・建物・高架に重ならない地点だけを採用する。
+            for (let radius = 0; radius <= 48; radius += 1) {
+                for (let dx = -radius; dx <= radius; dx += 1) {
                     for (const dz of (radius === 0 ? [0] : [-radius, radius])) {
                         const x = centerX + dx, z = centerZ + dz;
                         if (isSafeGround(x, z)) return { x, z };
                     }
                 }
-                for (let dz = -radius + 2; dz <= radius - 2; dz += 2) {
+                for (let dz = -radius + 1; dz <= radius - 1; dz += 1) {
                     for (const dx of [-radius, radius]) {
                         const x = centerX + dx, z = centerZ + dz;
                         if (isSafeGround(x, z)) return { x, z };
                     }
                 }
             }
-            // 周辺に安全な平地がない場合は、エリア全体から安全地点を探す
-            for (let z = b.minZ + margin; z <= b.maxZ - margin; z += 2) {
-                for (let x = b.minX + margin; x <= b.maxX - margin; x += 2) {
-                    if (isSafeGround(x, z)) return { x, z };
+            // エリア内に見つからない場合は、CPU用範囲全体から安全な平地を探す。
+            for (let z = DUMMY_BOUNDS.minZ + margin; z <= DUMMY_BOUNDS.maxZ - margin; z += 1) {
+                for (let x = DUMMY_BOUNDS.minX + margin; x <= DUMMY_BOUNDS.maxX - margin; x += 1) {
+                    const groundY = getGroundHeightAt(x, z);
+                    if (groundY <= 0.08 && !checkCollision(x, z, margin, groundY + 0.05, groundY + 2.35)) return { x, z };
                 }
             }
-            // 安全地点を見つけられない場合は、危険な中心地点へ戻さず平地の候補を返す
-            return { x: 75, z: -92 };
+            // 安全地点がないときは危険な固定座標を返さず、復帰処理側で再試行する。
+            return null;
         }
         // 平原・丘・都会の中央に1体ずつ配置。倒されたら同じ中央付近へ復帰
         const DUMMY_AREAS = ['city'];
         const dummies = DUMMY_AREAS.map((area, index) => {
-            const pos = findAreaCenterSpawn(area, 1.2);
+            const pos = findAreaCenterSpawn(area, 1.2) || findOpenPosition(1.2);
             const dummy = createDummy(pos.x, pos.z);
             dummy.aiSlot = index;
             configureCpuLoadout(dummy);
@@ -3412,6 +3412,10 @@
                     if (dummy.respawnTimer <= 0) {
                         // 倒された場所ではなく、各エリアの安全な中央付近に3秒後復帰
                         const pos = findAreaCenterSpawn(dummy.area, 1.2);
+                        if (!pos) {
+                            dummy.respawnTimer = 0.5;
+                            continue;
+                        }
                         dummy.spawnCenter = pos;
                         dummy.group.position.set(pos.x, getGroundHeightAt(pos.x,pos.z), pos.z);
                         dummy.health = dummy.maxHealth;
