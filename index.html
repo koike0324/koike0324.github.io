@@ -4001,9 +4001,9 @@
                 // 敵を視認している間は既存の戦闘・回避判断を優先し、視認していない時だけ目標へ移動。
                 if (roundModeActive && bombModeActive && !chasing && !dummy.coverPosition) {
                     let objective = null;
-                    if (bombPlanted && bombSiteIndex >= 0) {
-                        // 設置後は防衛側が担当サイトへ向かい、攻撃側は設置地点付近を維持する。
-                        const site = bombSites[bombSiteIndex];
+                    if (bombPlanted && bombPosition) {
+                        // 設置後は防衛側が爆弾の位置へ向かい、攻撃側は設置地点付近を維持する。
+                        const site = bombPosition;
                         if (dummy.team === 'defenders') {
                             objective = { x: site.x, z: site.z };
                         } else {
@@ -4383,6 +4383,7 @@
         let bombCpuDefuseRemaining = 15;
         let bombActionBusy = false;
         let bombSiteIndex = -1;
+        let bombPosition = null;
         let bombDevice = null;
         let bombCarrier = null;
         let bombPickupMesh = null;
@@ -4426,12 +4427,10 @@
                 bombInteractButton.textContent=playerTeam==='defenders'?'爆弾を解除（H）':'設置済み';
                 bombInteractButton.style.display=playerTeam==='defenders'&&!bombResolved?'block':'none';
             }else if(playerTeam==='attackers'){
-                const site=nearestBombSite();
-                const close=site&&site.distance<=7;
-                bombHud.textContent=bombCarrier==='player'?(close?'設置地点 '+site.site.name+'：Hキー／ボタンで設置':'A・B・Cの設置地点へ向かおう'):(bombPickupMesh?'落ちた爆弾を回収しよう':'味方が爆弾を運搬中');
-                bombInteractButton.textContent='爆弾を設置（H）';
-                bombInteractButton.style.display=close&&bombCarrier==='player'?'block':'none';
-                bombInteractButton.disabled=bombCarrier!=='player'||!close||bombActionBusy;
+                bombHud.textContent=bombCarrier==='player'?'好きな場所で爆弾を設置できます':'爆弾を持っている味方を援護しよう';
+                bombInteractButton.textContent='この場所に爆弾を設置（H）';
+                bombInteractButton.style.display=bombCarrier==='player'?'block':'none';
+                bombInteractButton.disabled=bombCarrier!=='player'||bombActionBusy;
             }else{
                 bombHud.textContent='攻撃側の爆弾設置を阻止しよう';
                 bombInteractButton.style.display='none';
@@ -4460,18 +4459,17 @@
             if(!bombModeActive||!gameStarted||isPaused||buyPhaseActive||roundTransition||!playerRoundAlive||bombResolved||bombActionBusy)return;
             if(playerTeam==='attackers'&&!bombPlanted){
                 if(bombCarrier!=='player'){showRoleSkillNotice('爆弾を持っている人だけ設置できます');return;}
-                const near=nearestBombSite();
-                if(!near||near.distance>7){showRoleSkillNotice('A・B・Cの設置地点に近づいてください');return;}
+                const placement={x:playerPos.x,z:playerPos.z};
                 bombActionBusy=true;bombInteractButton.disabled=true;
-                showRoleSkillNotice(near.site.name+'サイトに爆弾を設置中…');
+                showRoleSkillNotice('この場所に爆弾を設置中…');
                 setTimeout(()=>{
                     bombActionBusy=false;
-                    if(!roundModeActive||!bombModeActive||bombPlanted||!playerRoundAlive||Math.hypot(playerPos.x-near.site.x,playerPos.z-near.site.z)>8)return;
-                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombCpuDefuseRemaining=15;bombSiteIndex=near.index;setBombCarrier(null);removeBombPickup();
-                    createBombDevice(near.site);showRoleSkillNotice('爆弾を設置した！40秒以内に守り切ろう');updateBombHud();
+                    if(!roundModeActive||!bombModeActive||bombPlanted||!playerRoundAlive||Math.hypot(playerPos.x-placement.x,playerPos.z-placement.z)>2.5)return;
+                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombCpuDefuseRemaining=15;bombSiteIndex=-1;bombPosition={x:placement.x,z:placement.z};setBombCarrier(null);removeBombPickup();
+                    createBombDevice(bombPosition);showRoleSkillNotice('爆弾を設置した！40秒以内に守り切ろう');updateBombHud();
                 },3000);
             }else if(playerTeam==='defenders'&&bombPlanted){
-                const site=bombSites[bombSiteIndex];
+                const site=bombPosition;
                 if(!site||Math.hypot(playerPos.x-site.x,playerPos.z-site.z)>7){showRoleSkillNotice('爆弾の近くまで移動してください');return;}
                 bombActionBusy=true;bombInteractButton.disabled=true;
                 showRoleSkillNotice('爆弾を解除中…');
@@ -4786,7 +4784,7 @@
             document.getElementById('ammo-display').textContent=ammo+' / '+weapons[currentWeapon].maxAmmo;
             roleSkillCooldown=0; updateRoleSkillUI(); updatePlayerHealthUI();
             roundTimeRemaining=120; roundTimerHudAccumulator=0;
-            if(bombModeActive){bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombCpuDefuseRemaining=15;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();resetBombCarrier();updateBombHud();}
+            if(bombModeActive){bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombCpuDefuseRemaining=15;bombActionBusy=false;bombSiteIndex=-1;bombPosition=null;removeBombDevice();resetBombCarrier();updateBombHud();}
             for (const cpu of dummies) { cpu.searchElapsed=0; cpu.searchTarget=null; cpu.lastKnownTarget=null; cpu.targetMemoryTimer=0; }
             assignRoundTeams();
             roundTransition=false; updateRoundHud();
@@ -4794,7 +4792,7 @@
         function startRoundMatch() {
             roundModeActive=true;
             bombModeActive=selectedCombatMode==='bomb';
-            bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();removeBombPickup();bombCarrier=null;updateBombHud();
+            bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombActionBusy=false;bombSiteIndex=-1;bombPosition=null;removeBombDevice();removeBombPickup();bombCarrier=null;updateBombHud();
             const onlineTeamSetting=document.body.dataset.onlineTeam;
             playerTeam=bombModeActive?'attackers':(onlineTeamSetting?(onlineTeamSetting==='blue'?'defenders':'attackers'):'defenders');
             roundNumber=1;
@@ -5124,6 +5122,7 @@
             );
             mesh.position.set(pos.x, getGroundHeightAt(pos.x,pos.z)+0.13, pos.z);
             scene.add(mesh);
+            mesh.visible = false; // 敵側からトラップ本体が見えないようにする
             const trap = { mesh, pos: new THREE.Vector3(pos.x,0,pos.z), expires: performance.now()+20000, triggered:false };
             activeDetectionTraps.push(trap);
             const timer = setInterval(() => {
@@ -5613,7 +5612,7 @@
             }
             if(bombModeActive&&bombPlanted&&!bombResolved&&playerTeam==='attackers'&&!isPaused&&!roundTransition){
                 const defendersAlive=dummies.some(d=>d.isAlive&&d.team==='defenders');
-                const site=bombSites[bombSiteIndex];
+                const site=bombPosition;
                 const playerGuarding=site&&Math.hypot(playerPos.x-site.x,playerPos.z-site.z)<10;
                 if(defendersAlive&&!playerGuarding){
                     bombCpuDefuseRemaining=Math.max(0,bombCpuDefuseRemaining-delta);
