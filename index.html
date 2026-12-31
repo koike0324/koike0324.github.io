@@ -2825,6 +2825,49 @@
             }, 420);
         }
 
+        // Web Audioによる軽量なゲーム効果音（外部音声ファイル不要）
+        let gameAudioContext = null;
+        let lastFootstepAt = 0;
+        let lastFootstepX = 0, lastFootstepZ = 0, footstepDistance = 0;
+        function playGameSound(type, weaponId = currentWeapon) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!gameAudioContext) gameAudioContext = new AudioCtx();
+                if (gameAudioContext.state === 'suspended') gameAudioContext.resume();
+                const ctx = gameAudioContext, now = ctx.currentTime;
+                const gain = ctx.createGain(); gain.connect(ctx.destination);
+                gain.gain.setValueAtTime(0.0001, now);
+                const tone = (freq, endFreq, duration, volume=0.12, wave='sine', offset=0) => {
+                    const osc=ctx.createOscillator(), g=ctx.createGain();
+                    osc.type=wave;osc.frequency.setValueAtTime(freq,now+offset);
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(30,endFreq),now+offset+duration);
+                    g.gain.setValueAtTime(volume,now+offset);g.gain.exponentialRampToValueAtTime(0.001,now+offset+duration);
+                    osc.connect(g);g.connect(gain);osc.start(now+offset);osc.stop(now+offset+duration+0.02);
+                };
+                if(type==='shot'){
+                    const f={pistol:125,rifle:92,sniper:58,shotgun:72}[weaponId]||100;
+                    tone(f,f*0.42,0.11,weaponId==='sniper'?0.24:0.15,'sawtooth');
+                    tone(f*2.2,f*0.7,0.055,0.07,'square',0.008);
+                }else if(type==='reload'){
+                    tone(680,430,0.07,0.08,'square');tone(420,760,0.09,0.07,'triangle',0.13);
+                }else if(type==='footstep'){
+                    tone(105,62,0.055,0.045,'triangle');
+                }else if(type==='plant'){
+                    tone(520,720,0.16,0.11,'square');tone(720,920,0.13,0.09,'square',0.17);
+                }else if(type==='defuse'){
+                    tone(760,500,0.22,0.1,'triangle');tone(500,360,0.18,0.08,'triangle',0.22);
+                }else if(type==='hit'){
+                    tone(880,520,0.07,0.09,'sine');
+                }else if(type==='win'){
+                    tone(440,660,0.22,0.1,'triangle');tone(660,880,0.28,0.1,'triangle',0.2);
+                }else if(type==='lose'){
+                    tone(330,190,0.32,0.11,'triangle');
+                }
+                gain.gain.setValueAtTime(1,now);
+                gain.gain.setValueAtTime(1,now+0.01);
+            } catch (_) {}
+        }
         function shoot() {
             if (isPaused || roundTransition || buyPhaseActive || (roundModeActive && !playerRoundAlive)) return;
             const weapon = weapons[currentWeapon];
@@ -2833,6 +2876,7 @@
             if (now - lastShotTime < weapon.fireRate) return;
 
             lastShotTime = now;
+            playGameSound('shot', currentWeapon);
             if (!trainingMode) ammo--;
             if (trainingMode) trainingShots++;
             document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapon.maxAmmo}`;
@@ -3065,6 +3109,7 @@
             const weapon = weapons[currentWeapon];
             if (!isReloading && ammo < weapon.maxAmmo) {
                 isReloading = true;
+                playGameSound('reload', currentWeapon);
                 isFiring = false;
                 reloadTimer = 0;
                 reloadUI.style.display = 'block';
@@ -4468,7 +4513,7 @@
                 setTimeout(()=>{
                     bombActionBusy=false;
                     if(!roundModeActive||!bombModeActive||bombPlanted||!playerRoundAlive||Math.hypot(playerPos.x-near.site.x,playerPos.z-near.site.z)>8)return;
-                    bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombCpuDefuseRemaining=15;bombSiteIndex=near.index;setBombCarrier(null);removeBombPickup();
+                    playGameSound('plant');bombPlanted=true;bombResolved=false;bombFuseRemaining=40;bombCpuDefuseRemaining=15;bombSiteIndex=near.index;setBombCarrier(null);removeBombPickup();
                     createBombDevice(near.site);showRoleSkillNotice('爆弾を設置した！40秒以内に守り切ろう');updateBombHud();
                 },3000);
             }else if(playerTeam==='defenders'&&bombPlanted){
@@ -4479,7 +4524,7 @@
                 setTimeout(()=>{
                     bombActionBusy=false;
                     if(!roundModeActive||!bombPlanted||bombResolved||!playerRoundAlive||Math.hypot(playerPos.x-site.x,playerPos.z-site.z)>8)return;
-                    bombResolved=true;bombPlanted=false;removeBombDevice();finishBombRound('defenders','爆弾解除成功！防衛側の勝利');
+                    playGameSound('defuse');bombResolved=true;bombPlanted=false;removeBombDevice();finishBombRound('defenders','爆弾解除成功！防衛側の勝利');
                 },5000);
             }
         }
@@ -4845,6 +4890,7 @@
             clearDroppedWeaponPickups();
             bombResolved=true;bombPlanted=false;bombActionBusy=false;removeBombDevice();
             const roundWon=winner===playerTeam;
+            playGameSound(roundWon?'win':'lose');
             awardCpuRoundCredits(winner);
             credits+=roundWon?3000:1900;
             if(winner==='attackers')attackScore++;else defenseScore++;
@@ -5756,6 +5802,7 @@
                 gunGroup.position.y = Math.sin(p * Math.PI) * -0.65;
                 if (reloadTimer >= weapon.reloadTime) {
                     isReloading = false;
+                    playGameSound('reload', currentWeapon);
                     ammo = weapon.maxAmmo;
                     document.getElementById('ammo-display').innerText = `${ammo} / ${weapon.maxAmmo}`;
                     reloadUI.style.display = 'none';
