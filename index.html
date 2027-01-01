@@ -1194,6 +1194,58 @@
         html.mobile-layout #use-flash-button[style*="display: none"] {
             display: none !important;
         }
+
+        /* 横画面のスマホHUDを整理：上部情報と左右の操作領域を分離 */
+        @media (orientation: landscape) and (max-height: 900px) {
+            html.mobile-layout {
+                --hud-edge: clamp(6px, 1vmin, 12px);
+                --hud-map: clamp(64px, 11vmin, 82px);
+                --hud-fire: clamp(56px, 9vmin, 68px);
+                --hud-small: clamp(46px, 7.5vmin, 58px);
+                --hud-stick: clamp(82px, 14vmin, 100px);
+                --hud-control-gap: clamp(5px, .9vmin, 8px);
+            }
+            html.mobile-layout #round-hud {
+                top: max(6px, env(safe-area-inset-top)) !important;
+                left: 50% !important;
+                max-width: 54vw !important;
+                box-sizing: border-box !important;
+                padding: 6px 10px !important;
+                font-size: clamp(10px, 1.8vmin, 14px) !important;
+                white-space: normal !important;
+                line-height: 1.25 !important;
+            }
+            html.mobile-layout #ammo-display {
+                top: max(8px, env(safe-area-inset-top)) !important;
+                left: max(12px, env(safe-area-inset-left)) !important;
+                font-size: clamp(18px, 3.2vmin, 26px) !important;
+                line-height: 1.1 !important;
+            }
+            html.mobile-layout #alive-hud {
+                top: max(48px, calc(env(safe-area-inset-top) + 42px)) !important;
+            }
+            html.mobile-layout .alive-team {
+                padding: 4px 6px !important;
+                gap: 3px !important;
+                max-width: 38vw !important;
+            }
+            html.mobile-layout .alive-team-label { font-size: 9px !important; }
+            html.mobile-layout .alive-icon { width: 17px !important; height: 20px !important; font-size: 11px !important; }
+            html.mobile-layout .alive-count { font-size: 10px !important; }
+            html.mobile-layout #pause-open-button {
+                top: auto !important;
+                bottom: calc(var(--hud-stick) + 2 * var(--hud-edge)) !important;
+                left: var(--hud-edge) !important;
+                padding: 5px 9px !important;
+                font-size: 10px !important;
+            }
+            html.mobile-layout #health-hud {
+                bottom: max(8px, env(safe-area-inset-bottom)) !important;
+                width: clamp(170px, 23vw, 280px) !important;
+                min-width: 0 !important;
+                padding: 6px 9px !important;
+            }
+        }
 </style>
 </head>
 <body>
@@ -5970,7 +6022,7 @@
             const size = getViewportSize();
             camera.aspect = size.width / size.height;
             camera.updateProjectionMatrix();
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setPixelRatio(isMobile ? 0.85 : Math.min(window.devicePixelRatio || 1, 1.15));
             renderer.setSize(size.width, size.height, false);
         }
 
