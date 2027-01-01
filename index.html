@@ -4572,9 +4572,13 @@
             if(!bombModeActive){bombHud.style.display='none';bombInteractButton.style.display='none';return;}
             bombHud.style.display='block';
             if(bombPlanted){
-                bombHud.textContent='爆弾設置済み：爆発まで '+Math.max(0,Math.ceil(bombFuseRemaining))+'秒';
-                bombInteractButton.textContent=playerTeam==='defenders'?'爆弾を解除（H）':'設置済み';
-                bombInteractButton.style.display=playerTeam==='defenders'&&!bombResolved?'block':'none';
+                const site=bombSites[bombSiteIndex];
+                const distance=site?Math.hypot(playerPos.x-site.x,playerPos.z-site.z):Infinity;
+                const canDefuse=playerTeam==='defenders'&&!bombResolved;
+                bombHud.textContent='爆弾設置済み：爆発まで '+Math.max(0,Math.ceil(bombFuseRemaining))+'秒'+(canDefuse?(distance<=9?' ／ 解除ボタンを押す':' ／ 爆弾の近くへ移動'):'');
+                bombInteractButton.textContent='爆弾を解除（5秒）';
+                bombInteractButton.style.display=canDefuse?'block':'none';
+                bombInteractButton.disabled=!canDefuse||distance>9||bombActionBusy;
             }else if(playerTeam==='attackers'){
                 const site=nearestBombSite();
                 const close=site&&site.distance<=7;
@@ -4622,14 +4626,22 @@
                 },3000);
             }else if(playerTeam==='defenders'&&bombPlanted){
                 const site=bombSites[bombSiteIndex];
-                if(!site||Math.hypot(playerPos.x-site.x,playerPos.z-site.z)>7){showRoleSkillNotice('爆弾の近くまで移動してください');return;}
+                if(!site||Math.hypot(playerPos.x-site.x,playerPos.z-site.z)>9){showRoleSkillNotice('爆弾の近く（9m以内）で解除してください');updateBombHud();return;}
                 bombActionBusy=true;bombInteractButton.disabled=true;
-                showRoleSkillNotice('爆弾を解除中…');
-                setTimeout(()=>{
-                    bombActionBusy=false;
-                    if(!roundModeActive||!bombPlanted||bombResolved||!playerRoundAlive||Math.hypot(playerPos.x-site.x,playerPos.z-site.z)>8)return;
-                    playGameSound('defuse');bombResolved=true;bombPlanted=false;removeBombDevice();finishBombRound('defenders','爆弾解除成功！防衛側の勝利');
-                },5000);
+                showRoleSkillNotice('爆弾を解除中…その場を離れないでください');
+                const defuseStartedAt=Date.now();
+                const defuseTimer=setInterval(()=>{
+                    const distance=Math.hypot(playerPos.x-site.x,playerPos.z-site.z);
+                    if(!roundModeActive||!bombModeActive||!bombPlanted||bombResolved||!playerRoundAlive||distance>10){
+                        clearInterval(defuseTimer);bombActionBusy=false;updateBombHud();
+                        if(distance>10&&bombPlanted&&!bombResolved)showRoleSkillNotice('解除が中断されました。爆弾の近くで再度押してください');
+                        return;
+                    }
+                    if(Date.now()-defuseStartedAt>=5000){
+                        clearInterval(defuseTimer);bombActionBusy=false;
+                        playGameSound('defuse');bombResolved=true;bombPlanted=false;removeBombDevice();finishBombRound('defenders','爆弾解除成功！防衛側の勝利');
+                    }
+                },100);
             }
         }
         bombInteractButton.addEventListener('click',triggerBombInteraction);
