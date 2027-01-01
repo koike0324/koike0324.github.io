@@ -5982,5 +5982,22 @@
         resizeGame();
     </script>
     <script type="module" src="./online-multiplayer.js?v=20261211-2"></script>
-</body>
+<script>
+        // ブラウザの制限によりページを開いただけでは全画面化できないため、
+        // 「冒険を始める」ボタンのタップをきっかけに全画面表示を要求する。
+        (function () {
+            const startButton = document.getElementById('start-button');
+            if (!startButton) return;
+            startButton.addEventListener('click', function () {
+                const root = document.documentElement;
+                if (document.fullscreenElement) return;
+                if (root.requestFullscreen) {
+                    root.requestFullscreen().catch(function () {
+                        // 非対応ブラウザや拒否時は通常表示のままゲームを開始する。
+                    });
+                }
+            });
+        })();
+    </script>
+    </body>
 </html>
