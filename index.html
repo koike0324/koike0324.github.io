@@ -3780,7 +3780,6 @@
                     dummy.cpuUtilityCharges--;
                     dummy.cpuUtilityCooldown = 18;
                 }
-                                const cpuStats = dummy.cpuWeaponStats || CPU_LOADOUTS.assault;
                 if(duelModeActive){ const preferredWeapon=distanceToPlayer>24?'sniper':'rifle'; if(dummy.cpuWeapon!==preferredWeapon){ const w=weapons[preferredWeapon]; dummy.cpuWeapon=preferredWeapon; dummy.cpuWeaponStats={weapon:preferredWeapon,damage:w.damage,interval:w.fireRate,range:w.range,spreadAngle:w.spreadAngle,hitRadius:preferredWeapon==='sniper'?0.42:0.48}; } }
                 const cpuStats = dummy.cpuWeaponStats || CPU_LOADOUTS.assault;
                 const aimingAtPlayer = targetVisible && distanceToPlayer <= cpuStats.range;
@@ -4965,7 +4964,7 @@
             bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();removeBombPickup();bombCarrier=null;updateBombHud();
             const onlineTeamSetting=document.body.dataset.onlineTeam;
             playerTeam=bombModeActive?'attackers':(onlineTeamSetting?(onlineTeamSetting==='blue'?'defenders':'attackers'):'defenders');
-            if(duelModeActive){ selectedCpuCount=0; duelPlayerScore=0; duelCpuScore=0; duelResetPending=false; updateDuelHud(); duelHud.style.display='block'; } else duelHud.style.display='none';
+            if(duelModeActive){ selectedCpuCount=0; duelPlayerScore=0; duelCpuScore=0; duelResetPending=false; updateDuelHud(); duelHud.style.display='block'; } else { selectedCpuCount=4; duelHud.style.display='none'; }
             roundNumber=1;
             attackScore=0; defenseScore=0; playerMatchScore=0; opponentMatchScore=0;
             overtimeActive=false;
@@ -5001,7 +5000,8 @@
             if(who==='player')duelPlayerScore++;else duelCpuScore++;
             updateDuelHud(who==='player'?'YOU KILL!':'CPU KILL!');
             if(duelPlayerScore>=10||duelCpuScore>=10){roundTransition=true;duelHud.textContent=duelPlayerScore>=10?'勝利！ YOU 10 - '+duelCpuScore+' CPU':'敗北… YOU '+duelPlayerScore+' - 10 CPU';setTimeout(()=>{duelHud.style.display='none';roundTransition=false;gameStarted=false;document.getElementById('start-screen').style.display='flex';},2200);return;}
-            setTimeout(()=>{resetDuelActors();duelResetPending=false;},1200);
+            roundTransition=true;
+            setTimeout(()=>{resetDuelActors();roundTransition=false;duelResetPending=false;},1200);
         }
         function handlePlayerRoundDeath() {
             if (playerDeathPending || playerHP > 0) return;
