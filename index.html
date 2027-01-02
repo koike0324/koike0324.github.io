@@ -1935,14 +1935,15 @@
             skirmisher: { weapon:'shotgun', hitRadius:0.56 }
         };
         // CPUロードアウト初期化より前に宣言し、起動時のTDZエラーを防ぐ。
-        let duelModeActive = false;
+        // varで先に確保し、初期化順序に依存したTDZエラーを回避する。
+        var duelModeActive = false;
         function configureCpuLoadout(dummy) {
-            const patterns = duelModeActive ? ['assault'] : ['assault','flanker','marksman','breacher','support','skirmisher'];
+            const patterns = ['assault','flanker','marksman','breacher','support','skirmisher'];
             const pattern = patterns[Math.abs(dummy.aiSlot || 0) % patterns.length];
             const preferred = CPU_LOADOUTS[pattern];
             if (!Number.isFinite(dummy.cpuCredits)) dummy.cpuCredits = 3000;
             const cpuWeaponPrices = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
-            const weaponOrder = duelModeActive ? ['rifle','sniper'] : [preferred.weapon, 'rifle', 'shotgun', 'pistol', 'sniper'];
+            const weaponOrder = [preferred.weapon, 'rifle', 'shotgun', 'pistol', 'sniper'];
             const affordableWeapon = [...new Set(weaponOrder)].find(id => (cpuWeaponPrices[id] || 0) <= dummy.cpuCredits) || 'pistol';
             const weaponId = affordableWeapon;
             const weaponStats = weapons[weaponId] || weapons.pistol;
