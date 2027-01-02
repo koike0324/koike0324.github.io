@@ -1934,6 +1934,8 @@
             support:    { weapon:'rifle',   hitRadius:0.48 },
             skirmisher: { weapon:'shotgun', hitRadius:0.56 }
         };
+        // CPUロードアウト初期化より前に宣言し、起動時のTDZエラーを防ぐ。
+        let duelModeActive = false;
         function configureCpuLoadout(dummy) {
             const patterns = duelModeActive ? ['assault'] : ['assault','flanker','marksman','breacher','support','skirmisher'];
             const pattern = patterns[Math.abs(dummy.aiSlot || 0) % patterns.length];
@@ -5602,7 +5604,7 @@
         const onlinePanel = document.getElementById('online-panel');
         const onlineOpenButton = document.getElementById('online-open-button');
         let selectedCombatMode = 'tdm';
-        let duelModeActive = false;
+
         let duelPlayerScore = 0;
         let duelCpuScore = 0;
         let duelResetPending = false;
