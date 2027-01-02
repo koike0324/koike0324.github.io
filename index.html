@@ -1267,6 +1267,7 @@
                 <div id="combat-mode-options" class="mode-options" role="group" aria-label="通常戦闘のゲームモード">
                     <button class="mode-option" type="button" data-combat-mode="bomb" aria-pressed="false">💣 爆弾設置・解除</button>
                     <button class="mode-option selected" type="button" data-combat-mode="tdm" aria-pressed="true">⚔️ チームデスマッチ</button>
+                    <button class="mode-option" type="button" data-combat-mode="duel" aria-pressed="false">🎯 CPU 1対1・10キル先取</button>
                 </div>
                 <p id="combat-mode-status" aria-live="polite">チームデスマッチ：敵チームを全滅させてラウンドに勝利</p>
                 <div id="cpu-count-setting" class="setting-row">
@@ -1934,12 +1935,12 @@
             skirmisher: { weapon:'shotgun', hitRadius:0.56 }
         };
         function configureCpuLoadout(dummy) {
-            const patterns = ['assault','flanker','marksman','breacher','support','skirmisher'];
+            const patterns = duelModeActive ? ['assault'] : ['assault','flanker','marksman','breacher','support','skirmisher'];
             const pattern = patterns[Math.abs(dummy.aiSlot || 0) % patterns.length];
             const preferred = CPU_LOADOUTS[pattern];
             if (!Number.isFinite(dummy.cpuCredits)) dummy.cpuCredits = 3000;
             const cpuWeaponPrices = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
-            const weaponOrder = [preferred.weapon, 'rifle', 'shotgun', 'pistol', 'sniper'];
+            const weaponOrder = duelModeActive ? ['rifle','sniper'] : [preferred.weapon, 'rifle', 'shotgun', 'pistol', 'sniper'];
             const affordableWeapon = [...new Set(weaponOrder)].find(id => (cpuWeaponPrices[id] || 0) <= dummy.cpuCredits) || 'pistol';
             const weaponId = affordableWeapon;
             const weaponStats = weapons[weaponId] || weapons.pistol;
@@ -3160,6 +3161,7 @@
             for (const [dummy, totalDamage] of damagedDummies) {
                 showDamageIndicator(totalDamage, window.innerWidth / 2, window.innerHeight / 2 - 50);
                 if (dummy.health <= 0 && dummy.isAlive) {
+                    if(duelModeActive){ registerDuelKill('player'); }
                     if(bombModeActive&&bombCarrier===dummy)dropBombAt(dummy.group.position.x,dummy.group.position.z);
                     dummy.isAlive = false;
                     dropWeaponAt(dummy.cpuWeapon || 'rifle', dummy.group.position.x, dummy.group.position.z);
@@ -3779,6 +3781,8 @@
                     dummy.cpuUtilityCooldown = 18;
                 }
                                 const cpuStats = dummy.cpuWeaponStats || CPU_LOADOUTS.assault;
+                if(duelModeActive){ const preferredWeapon=distanceToPlayer>24?'sniper':'rifle'; if(dummy.cpuWeapon!==preferredWeapon){ const w=weapons[preferredWeapon]; dummy.cpuWeapon=preferredWeapon; dummy.cpuWeaponStats={weapon:preferredWeapon,damage:w.damage,interval:w.fireRate,range:w.range,spreadAngle:w.spreadAngle,hitRadius:preferredWeapon==='sniper'?0.42:0.48}; } }
+                const cpuStats = dummy.cpuWeaponStats || CPU_LOADOUTS.assault;
                 const aimingAtPlayer = targetVisible && distanceToPlayer <= cpuStats.range;
 
                 // 3対3ではCPU同士も敵チームを狙い、倒されたCPUは次ラウンドまで復帰しない
@@ -3819,7 +3823,7 @@
                                     applyPlayerDamage(dealtDamage);
                                     showDamageDirection(dummy.group.position);
                                     if (playerWasAlive && playerHP <= 0) dummy.cpuCredits = Math.min(12000, (dummy.cpuCredits || 0) + 200);
-                                    if (playerHP <= 0 && !playerDeathPending) handlePlayerRoundDeath();
+                                    if (playerHP <= 0 && !playerDeathPending) { if(duelModeActive) registerDuelKill('cpu'); else handlePlayerRoundDeath(); }
                                 } else if (targetDummy && targetDummy.isAlive) {
                                     targetDummy.health = Math.max(0, targetDummy.health - dealtDamage);
                                     targetDummy.hitFlashTimer = targetDummy.hitFlashDuration;
@@ -4661,7 +4665,7 @@
         let buyCountdown = 20;
         let buyCountdownInterval = null;
         function updateBuyShopUI() {
-            document.getElementById('buy-credits').textContent = '所持金：' + (trainingMode ? '∞（無限）' : credits.toLocaleString('ja-JP'));
+            document.getElementById('buy-credits').textContent = '所持金：' + (trainingMode || duelModeActive ? '∞（無制限）' : credits.toLocaleString('ja-JP'));
             document.querySelectorAll('.buy-weapon[data-buy-weapon]').forEach(button => {
                 const id = button.dataset.buyWeapon;
                 const owned = ownedWeapons.has(id);
@@ -4895,8 +4899,8 @@
         }
         function assignRoundTeams() {
             // プレイヤーは味方側に1人加わるため、敵側CPUを1体多くして総人数を揃える。
-            const friendlyCpuCount = selectedCpuCount / 2;
-            const totalRoundCpuCount = selectedCpuCount + 1;
+            const friendlyCpuCount = duelModeActive ? 0 : selectedCpuCount / 2;
+            const totalRoundCpuCount = duelModeActive ? 1 : selectedCpuCount + 1;
             for (let i=0;i<dummies.length;i++) {
                 const dummy=dummies[i];
                 if (i >= totalRoundCpuCount) {
@@ -4930,14 +4934,15 @@
                     dummy.group.visible = false;
                     continue;
                 }
-                const team=i<friendlyCpuCount?playerTeam:oppositeTeam(playerTeam);
+                const team=duelModeActive?oppositeTeam(playerTeam):(i<friendlyCpuCount?playerTeam:oppositeTeam(playerTeam));
                 const teamUsed=used.filter(p=>p.team===team);
                 const p=getCpuSpawnPosition(teamUsed,team);
                 p.team=team; used.push(p);
                 dummy.group.position.set(p.x,getGroundHeightAt(p.x,p.z),p.z);
                 dummy.group.visible=true; dummy.group.scale.set(1,1,1);
                 dummy.isAlive=true; dummy.health=dummy.maxHealth; dummy.respawnTimer=0;
-                configureCpuLoadout(dummy);
+                if(duelModeActive){ dummy.cpuSkill='duelist'; dummy.cpuCredits=Infinity; dummy.cpuPrimarySkillPurchased=true; dummy.cpuUtilityCharges=999; dummy.cpuUtilityCooldown=0; dummy.cpuWeapon='rifle'; dummy.cpuWeaponStats={weapon:'rifle',damage:weapons.rifle.damage,interval:weapons.rifle.fireRate,range:weapons.rifle.range,spreadAngle:weapons.rifle.spreadAngle,hitRadius:0.48}; }
+                else configureCpuLoadout(dummy);
                 dummy.hitFlashTimer=0; dummy.renderedHealth=-1;
                 dummy.attackTimer=1.1+Math.random()*1.2; dummy.attackPose=0; dummy.shootPoseTimer=0;
                 dummy.group.rotation.set(0,Math.random()*Math.PI*2,0);
@@ -4955,10 +4960,12 @@
         }
         function startRoundMatch() {
             roundModeActive=true;
+            duelModeActive=selectedCombatMode==='duel';
             bombModeActive=selectedCombatMode==='bomb';
             bombPlanted=false;bombResolved=false;bombFuseRemaining=40;bombCpuPlantRemaining=28;bombActionBusy=false;bombSiteIndex=-1;removeBombDevice();removeBombPickup();bombCarrier=null;updateBombHud();
             const onlineTeamSetting=document.body.dataset.onlineTeam;
             playerTeam=bombModeActive?'attackers':(onlineTeamSetting?(onlineTeamSetting==='blue'?'defenders':'attackers'):'defenders');
+            if(duelModeActive){ selectedCpuCount=0; duelPlayerScore=0; duelCpuScore=0; duelResetPending=false; updateDuelHud(); duelHud.style.display='block'; } else duelHud.style.display='none';
             roundNumber=1;
             attackScore=0; defenseScore=0; playerMatchScore=0; opponentMatchScore=0;
             overtimeActive=false;
@@ -4977,10 +4984,24 @@
             document.getElementById('alive-hud').style.display='block';
             resetRoundActors();
             updateAliveHud();
-            credits = 3000; ownedWeapons = new Set(['pistol']); currentWeapon = 'pistol'; ammo = weapons.pistol.maxAmmo;
+            credits = duelModeActive ? Infinity : 3000; ownedWeapons = new Set(['pistol']); currentWeapon = 'pistol'; ammo = weapons.pistol.maxAmmo;
             ammoByWeapon.pistol = weapons.pistol.maxAmmo;
             createGunModel('pistol'); updateShotgunReticle();
             openBuyPhase();
+        }
+        function resetDuelActors(){
+            if(!duelModeActive||!dummies[0])return;
+            playerRoundAlive=true;playerDeathPending=false;playerHP=MAX_PLAYER_HP;playerPos.set(PLAYER_TEAM_SPAWN.x,getGroundHeightAt(PLAYER_TEAM_SPAWN.x,PLAYER_TEAM_SPAWN.z)+STANDING_EYE_HEIGHT,PLAYER_TEAM_SPAWN.z);velocityY=0;isGrounded=true;dashTimeRemaining=0;dashCarrySpeed=0;
+            const cpu=dummies[0];cpu.group.position.set(ENEMY_TEAM_SPAWN.x,getGroundHeightAt(ENEMY_TEAM_SPAWN.x,ENEMY_TEAM_SPAWN.z),ENEMY_TEAM_SPAWN.z);cpu.group.visible=true;cpu.group.scale.set(1,1,1);cpu.isAlive=true;cpu.health=cpu.maxHealth;cpu.respawnTimer=0;cpu.cpuSkill='duelist';cpu.cpuPrimarySkillPurchased=true;cpu.cpuUtilityCharges=999;cpu.cpuUtilityCooldown=0;cpu.skillCooldown=2;cpu.rushTimer=0;cpu.flashBlindTimer=0;
+            removeAllDroppedWeaponsForDuel(); updatePlayerHealthUI();updateDuelHud();deathOverlay.style.display='none';spectatorActive=false;playerDeathPending=false;clearInputState();
+        }
+        function removeAllDroppedWeaponsForDuel(){ if(typeof clearDroppedWeaponPickups==='function') clearDroppedWeaponPickups(); }
+        function registerDuelKill(who){
+            if(!duelModeActive||duelResetPending)return;duelResetPending=true;
+            if(who==='player')duelPlayerScore++;else duelCpuScore++;
+            updateDuelHud(who==='player'?'YOU KILL!':'CPU KILL!');
+            if(duelPlayerScore>=10||duelCpuScore>=10){roundTransition=true;duelHud.textContent=duelPlayerScore>=10?'勝利！ YOU 10 - '+duelCpuScore+' CPU':'敗北… YOU '+duelPlayerScore+' - 10 CPU';setTimeout(()=>{duelHud.style.display='none';roundTransition=false;gameStarted=false;document.getElementById('start-screen').style.display='flex';},2200);return;}
+            setTimeout(()=>{resetDuelActors();duelResetPending=false;},1200);
         }
         function handlePlayerRoundDeath() {
             if (playerDeathPending || playerHP > 0) return;
@@ -5580,6 +5601,16 @@
         const onlinePanel = document.getElementById('online-panel');
         const onlineOpenButton = document.getElementById('online-open-button');
         let selectedCombatMode = 'tdm';
+        let duelModeActive = false;
+        let duelPlayerScore = 0;
+        let duelCpuScore = 0;
+        let duelResetPending = false;
+        let duelResetTimer = null;
+        const duelHud = document.createElement('div');
+        duelHud.id = 'duel-score-hud';
+        duelHud.style.cssText = 'position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:80;display:none;padding:9px 16px;border:1px solid #7fcfff;border-radius:10px;background:rgba(8,18,30,.9);color:white;font-weight:900;font-size:clamp(14px,2.2vmin,20px);white-space:nowrap;pointer-events:none';
+        document.body.appendChild(duelHud);
+        function updateDuelHud(message='') { duelHud.textContent=(message?message+'　':'')+'YOU '+duelPlayerScore+' - '+duelCpuScore+' CPU　／　先に10キルで勝利'; }
         const cpuCountInput = document.getElementById('cpu-count');
         const cpuCountValue = document.getElementById('cpu-count-value');
         const cpuCountSetting = document.getElementById('cpu-count-setting');
@@ -5617,6 +5648,7 @@
                 selectedCombatMode = button.dataset.combatMode;
                 roleStep.hidden = false;
                 startButton.hidden = false;
+                if(selectedCombatMode==='duel'){ selectedRole='duelist'; document.querySelectorAll('.role-option').forEach(o=>{const on=o.dataset.role==='duelist';o.classList.toggle('selected',on);o.setAttribute('aria-pressed',String(on));}); }
                 document.querySelectorAll('[data-combat-mode]').forEach(option => {
                     const selected = option === button;
                     option.classList.toggle('selected', selected);
@@ -5625,6 +5657,7 @@
                 cpuCountSetting.hidden = selectedCombatMode !== 'tdm';
                 document.getElementById('combat-mode-status').textContent = selectedCombatMode === 'bomb'
                     ? '6ラウンド先取で勝利。5ラウンド終了後に攻守交代。'
+                    : selectedCombatMode === 'duel' ? 'CPUと1対1。クレジット無制限、両者デュエリスト。先に10キルで勝利。キルごとに両者が初期位置へ戻ります。'
                     : 'チームデスマッチ：10ラウンド制、先に5勝で勝利。5ラウンド終了後に攻守交代';
             });
         });
